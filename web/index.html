@@ -35,7 +35,7 @@ button.primary{background:var(--acc);border-color:var(--acc);color:#04121f;font-
 button:disabled{opacity:.35;cursor:default;border-color:var(--line)}
 .tag{padding:2px 8px;border-radius:10px;font-size:12px}
 .t-allow{background:#16301f;color:var(--ok)}.t-limit{background:#35290d;color:var(--warn)}
-.t-block{background:#3a1717;color:var(--bad)}.t-default{background:#25282f;color:var(--dim)}.t-sys{background:#14283d;color:var(--acc)}
+.t-block{background:#3a1717;color:var(--bad)}.t-default{background:#25282f;color:var(--dim)}.t-sys{background:#14283d;color:var(--acc)}.t-proxy{background:#2a1f3d;color:#c39bff}
 .banner{background:#3a2d0d;border:1px solid var(--warn);color:var(--warn);padding:8px 12px;border-radius:6px;margin-bottom:12px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin-top:14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
@@ -60,7 +60,7 @@ td.wrap{white-space:normal;max-width:520px}
 </header>
 <nav id="nav">
   <button data-tab="overview" class="on">Overview</button><button data-tab="apps">Applications</button>
-  <button data-tab="rules">Rules</button><button data-tab="defaults">Defaults</button><button data-tab="config">Config</button>
+  <button data-tab="rules">Rules</button><button data-tab="proxies">Proxies</button><button data-tab="defaults">Defaults</button><button data-tab="config">Config</button>
 </nav>
 <main>
 <div id="banners"></div>
@@ -79,7 +79,7 @@ td.wrap{white-space:normal;max-width:520px}
     <input id="apps_q" placeholder="Search name or path...">
     <select id="apps_chip">
       <option value="all">Show: all apps</option><option value="active">Active now</option><option value="dropped">Has blocked packets</option>
-      <option value="allowed">Allowed</option><option value="limited">Limited</option><option value="blocked">Blocked by rule</option><option value="default">No rule (default policy)</option></select>
+      <option value="allowed">Allowed</option><option value="limited">Limited</option><option value="blocked">Blocked by rule</option><option value="proxied">Via proxy</option><option value="default">No rule (default policy)</option></select>
     <label class="sw"><input type="checkbox" id="apps_win" style="width:auto"> Hide Windows components</label>
     <button id="apps_reset">Reset view</button><span id="apps_cnt" class="dim"></span>
   </div>
@@ -101,7 +101,7 @@ td.wrap{white-space:normal;max-width:520px}
   <div id="editor" class="card" hidden>
     <div class="grid">
       <div><label>Name</label><input id="f_name" placeholder="auto"></div>
-      <div><label>Action</label><select id="f_action"><option value="allow">Allow (whitelist)</option><option value="limit">Limit speed</option><option value="block">Block</option></select></div>
+      <div><label>Action</label><select id="f_action"><option value="allow">Allow (whitelist)</option><option value="limit">Limit speed</option><option value="block">Block</option><option value="proxy">Route via proxy</option></select></div>
       <div><label>Application (name or full path; empty = any app)</label><input id="f_app" list="appList" placeholder="chrome.exe"></div>
       <div><label>Target: IPs / CIDR, localhost, lan (comma)</label><input id="f_ip" placeholder="empty = all traffic"></div>
       <div><label>Domains (comma)</label><input id="f_dom" placeholder="example.com"></div>
@@ -109,12 +109,32 @@ td.wrap{white-space:normal;max-width:520px}
       <div><label>Port or range</label><input id="f_port" placeholder="443 or 6881-6999"></div>
       <div><label>Upload limit (e.g. 512k, 2M)</label><input id="f_up"></div>
       <div><label>Download limit</label><input id="f_down"></div>
+      <div id="w_via"><label>Via proxy (several = chain, first one connects first)</label><input id="f_via" list="proxyList" placeholder="corp   or   corp,out"></div>
+      <div id="w_udp"><label>UDP of this rule</label><select id="f_udp"><option value="">goes direct</option><option value="block">blocked (no leaks)</option></select></div>
       <div><label>Enabled</label><select id="f_en"><option value="1">yes</option><option value="0">no</option></select></div>
     </div>
     <p><button class="primary" id="saveRule">Save rule</button> <button id="cancelRule">Cancel</button></p>
-    <datalist id="appList"></datalist>
+    <datalist id="appList"></datalist><datalist id="proxyList"></datalist>
   </div>
   <table id="ruleTable" style="margin-top:10px"></table>
+</section>
+
+<section id="tab-proxies" hidden>
+  <p class="dim">Route an application's TCP connections through a proxy (like Proxifier). Add the proxy here, then press <b>Proxy</b> next to an app in the Applications tab, or make a rule with action "Route via proxy". <span id="relayInfo"></span></p>
+  <div class="bar"><button class="primary" id="newProxy">+ Add proxy</button></div>
+  <div id="proxyEditor" class="card" hidden>
+    <div class="grid">
+      <div><label>Name</label><input id="x_name" placeholder="corp"></div>
+      <div><label>Type</label><select id="x_type"><option value="socks5">SOCKS5</option><option value="socks4">SOCKS4 / 4a</option><option value="http">HTTP CONNECT</option></select></div>
+      <div><label>Host</label><input id="x_host" placeholder="proxy.example.com"></div>
+      <div><label>Port</label><input id="x_port" placeholder="1080"></div>
+      <div><label>User (optional)</label><input id="x_user" autocomplete="off"></div>
+      <div><label>Password</label><input id="x_pass" type="password" autocomplete="new-password" placeholder="(optional)"></div>
+    </div>
+    <p><button class="primary" id="saveProxy">Save proxy</button> <button id="cancelProxy">Cancel</button></p>
+  </div>
+  <table id="proxyTable" style="margin-top:10px"></table>
+  <p class="dim">Good to know: TCP over IPv4 is routed; UDP and DNS go direct unless the rule says "blocked"; IPv6 connections of a proxied app are dropped so the app falls back to IPv4. Passwords are kept in plain text in the rules file on this PC (the GUI never shows them again). While Proxifier handles the same app, don't also route it here.</p>
 </section>
 
 <section id="tab-defaults" hidden>
@@ -140,7 +160,7 @@ function fb(b){const u=['B','KB','MB','GB','TB'];let i=0;while(b>=1024&&i<4){b/=
 function ago(s){return s<0?'never':s<2?'now':s<60?s+'s':s<3600?Math.floor(s/60)+'m':Math.floor(s/3600)+'h'}
 function stripComment(l){let q=false;for(let i=0;i<l.length;i++){const c=l[i];if(c==='"')q=!q;else if(c==='#'&&!q&&(i===0||/\s/.test(l[i-1])))return l.slice(0,i)}return l}
 function parseCfg(text){
-  const cfg={g:{default:'allow',filtering:'on',queue_ms:'250'},rules:[],sysOff:[]};
+  const cfg={g:{default:'allow',filtering:'on',queue_ms:'250'},rules:[],sysOff:[],proxies:[]};
   text.split('\n').forEach(raw=>{
     const toks=stripComment(raw).match(/(?:[^\s"]|"[^"]*")+/g); if(!toks)return;
     const kind=toks.shift(), kv={}, multi={app:[],ip:[],domain:[]};
@@ -148,8 +168,9 @@ function parseCfg(text){
       if(k in multi)multi[k].push(v); else kv[k]=v;});
     if(kind==='global'){ if(kv.default)cfg.g.default=kv.default; if(kv.filtering)cfg.g.filtering=kv.filtering; if(kv.queue_ms)cfg.g.queue_ms=kv.queue_ms; }
     else if(kind==='system'){ if(kv.name&&kv.enabled==='no')cfg.sysOff.push(kv.name); }
+    else if(kind==='proxy') cfg.proxies.push({name:kv.name||'',type:kv.type||'socks5',host:kv.host||'',port:kv.port||'',user:kv.user||'',pass:kv.pass||''});
     else if(kind==='rule') cfg.rules.push({name:kv.name||'',action:kv.action||'allow',enabled:kv.enabled!=='no',
-      app:multi.app,ip:multi.ip,domain:multi.domain,proto:kv.proto||'',port:kv.port||'',up:kv.up||'',down:kv.down||''});
+      app:multi.app,ip:multi.ip,domain:multi.domain,proto:kv.proto||'',port:kv.port||'',up:kv.up||'',down:kv.down||'',via:(kv.via||'').split(',').filter(Boolean),udp:kv.udp||''});
   });
   return cfg;
 }
@@ -159,12 +180,15 @@ function serialize(cfg){
   o+=`global default=${cfg.g.default} filtering=${cfg.g.filtering} queue_ms=${cfg.g.queue_ms}\n`;
   cfg.sysOff.forEach(n=>o+=`system name=${n} enabled=no\n`);
   o+='\n';
+  cfg.proxies.forEach(p=>{let l=`proxy name=${p.name} type=${p.type} host=${q(p.host)} port=${p.port}`; if(p.user)l+=' user='+q(p.user); if(p.pass)l+=' pass='+q(p.pass); o+=l+'\n';});
+  if(cfg.proxies.length)o+='\n';
   cfg.rules.forEach(r=>{
     let l=`rule name=${r.name} action=${r.action}`;
     if(!r.enabled)l+=' enabled=no';
     r.app.forEach(a=>l+=' app='+q(a)); r.ip.forEach(a=>l+=' ip='+q(a)); r.domain.forEach(a=>l+=' domain='+q(a));
     if(r.proto)l+=' proto='+r.proto; if(r.port)l+=' port='+r.port;
     if(r.action==='limit'){ if(r.up)l+=' up='+r.up; if(r.down)l+=' down='+r.down; }
+    if(r.action==='proxy'){ if((r.via||[]).length)l+=' via='+r.via.join(','); if(r.udp==='block')l+=' udp=block'; }
     o+=l+'\n';
   });
   return o;
@@ -174,19 +198,21 @@ function slug(s){return s.replace(/[^A-Za-z0-9._-]+/g,'-').replace(/^-+|-+$/g,''
 function uniq(cfg,name){let n=name,i=2;while(cfg.rules.some(r=>r.name===n))n=name+'-'+(i++);return n}
 function appRuleIndex(cfg,app){return cfg.rules.findIndex(r=>r.app.some(a=>sameApp(a,app))&&!r.ip.length&&!r.domain.length&&!r.proto&&!r.port)}
 function appStatus(cfg,app){return cfg.rules.find(r=>r.enabled&&r.app.some(a=>sameApp(a,app)))||null}
-function applyAppAction(cfg,app,action,up,down){
+function proxyUsers(cfg,name){return cfg.rules.filter(r=>(r.via||[]).includes(name)).map(r=>r.name)}
+function applyAppAction(cfg,app,action,up,down,via){
   const i=appRuleIndex(cfg,app);
   if(action==='reset'){ if(i>=0)cfg.rules.splice(i,1); return; }
   const lim=action==='limit';
-  if(i>=0){ Object.assign(cfg.rules[i],{action,enabled:true,up:lim?up:'',down:lim?down:''}); }
-  else cfg.rules.unshift({name:uniq(cfg,slug(app.name)),action,enabled:true,app:[app.path||app.name],ip:[],domain:[],proto:'',port:'',up:lim?up:'',down:lim?down:''});
+  const px=action==='proxy';
+  if(i>=0){ Object.assign(cfg.rules[i],{action,enabled:true,up:lim?up:'',down:lim?down:'',via:px?(via||[]):[],udp:px?(cfg.rules[i].udp||''):''}); }
+  else cfg.rules.unshift({name:uniq(cfg,slug(app.name)),action,enabled:true,app:[app.path||app.name],ip:[],domain:[],proto:'',port:'',up:lim?up:'',down:lim?down:'',via:px?(via||[]):[],udp:''});
 }
 /* ---- table helpers: rows, filtering, sorting ---- */
-const ORDER={blocked:0,limited:1,allowed:2,default:3};
+const ORDER={blocked:0,limited:1,proxied:2,allowed:3,default:4};
 const WINPATH=/^[a-z]:\\windows\\/i;
 function buildAppRows(apps,cfg){
   return apps.map(a=>{const r=appStatus(cfg,a);
-    const status=r?(r.action==='allow'?'allowed':r.action==='limit'?'limited':'blocked'):'default';
+    const status=r?(r.action==='allow'?'allowed':r.action==='limit'?'limited':r.action==='proxy'?'proxied':'blocked'):'default';
     return Object.assign({},a,{status,rule:r,act:a.up_bps+a.down_bps});});
 }
 function filterAppRows(rows,f){
@@ -195,7 +221,7 @@ function filterAppRows(rows,f){
     if(s&&!(r.name.toLowerCase().includes(s)||r.path.toLowerCase().includes(s)))return false;
     if(f.hideWin&&WINPATH.test(r.path))return false;
     switch(f.chip){case 'active':return r.act>0;case 'dropped':return r.drops>0;
-      case 'allowed':case 'limited':case 'blocked':case 'default':return r.status===f.chip;default:return true}
+      case 'allowed':case 'limited':case 'blocked':case 'proxied':case 'default':return r.status===f.chip;default:return true}
   });
 }
 function sortRows(rows,key,dir,get){
@@ -225,7 +251,7 @@ function saveView(){try{localStorage.setItem(VKEY,JSON.stringify(V))}catch(e){}}
 function th(label,key,tbl,cls){const s=V[tbl];const ar=s.k===key?(s.d>0?' \u25B2':' \u25BC'):'';return `<th class="sortable ${cls||''}" data-sort="${key}" data-tbl="${tbl}">${label}${ar}</th>`}
 
 function toast(msg,err){const t=$('toast');t.textContent=msg;t.className=err?'err':'';t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',err?7000:2500)}
-async function loadCfg(){const t=await (await fetch('/api/config')).text(); S.cfg=parseCfg(t); $('cfgText').value=t; renderHeader(); renderRules(); renderApps()}
+async function loadCfg(){const t=await (await fetch('/api/config')).text(); S.cfg=parseCfg(t); $('cfgText').value=t; renderHeader(); renderRules(); renderApps(); renderProxies()}
 async function pollSys(){try{S.sys=(await (await fetch('/api/system')).json()).items}catch(e){} renderDefaults(); renderOverview()}
 async function postCfg(text){
   const r=await fetch('/api/config',{method:'POST',headers:{'X-NetGuard':'1','Content-Type':'text/plain'},body:text});
@@ -241,6 +267,7 @@ function renderBanners(){
   const st=S.stats; let h=''; if(!st)return;
   if(st.loopback_wanted&&!st.loopback_active) h+='<div class="banner">Localhost rules are saved, but NetGuard only starts capturing localhost traffic at launch. Restart NetGuard to apply them.</div>';
   if(S.cfg&&S.cfg.g.default==='block'&&!st.app_support) h+='<div class="banner">This backend cannot identify applications, so "Block unlisted apps" is ignored here (Windows backend only).</div>';
+  if(S.cfg&&S.cfg.rules.some(r=>r.enabled&&r.action==='proxy')&&!st.relay_port) h+='<div class="banner">Proxy rules exist, but the proxy relay is not running here (it needs the Windows service). Those connections go direct.</div>';
   if(st.paused) h+='<div class="banner">Filtering is PAUSED: all traffic passes untouched at full speed. Press Resume to enforce your rules again.</div>';
   else if(!st.filtering) h+='<div class="banner">Filtering is OFF: all traffic passes untouched.</div>';
   $('banners').innerHTML=h;
@@ -291,11 +318,13 @@ function renderApps(){
     th('Status','status','apps')+th('Seen','seen_s','apps')+'<th>Up limit</th><th>Down limit</th><th>Action</th></tr>';
   rows.forEach((a,idx)=>{
     const r=a.rule; let tag='<span class="tag t-default">default ('+esc(S.cfg.g.default)+')</span>', up='',down='';
-    if(r){ tag=`<span class="tag t-${r.action}">${a.status}</span>`; up=r.up; down=r.down; }
+    if(r){ tag=`<span class="tag t-${r.action}">${a.status}${r.action==='proxy'?' &rarr; '+esc((r.via||[]).join(' > ')):''}</span>`; up=r.up; down=r.down; }
+    const cur=r&&r.action==='proxy'&&r.via[0]?r.via[0]:'';
+    const pxo=S.cfg.proxies.length?`<select data-k="via">${S.cfg.proxies.map(x=>`<option${x.name===cur?' selected':''}>${esc(x.name)}</option>`).join('')}</select> <button class="px" data-act="proxy">Proxy</button> `:'';
     h+=`<tr data-idx="${idx}"><td title="${esc(a.path)}"><b>${esc(a.name)}</b><div class="path">${esc(a.path)}</div>
       <td class="r">${fmt(a.up_bps)}<td class="r">${fmt(a.down_bps)}<td class="r">${a.drops}<td>${tag}<td class="dim">${ago(a.seen_s)}
       <td><input class="sm" data-k="up" value="${esc(up)}" placeholder="512k"><td><input class="sm" data-k="down" value="${esc(down)}" placeholder="2M">
-      <td><button class="allow" data-act="allow">Allow</button> <button class="limit" data-act="limit">Limit</button> <button class="block" data-act="block">Block</button> <button data-act="reset" title="remove this app's rule">Reset</button></tr>`;
+      <td><button class="allow" data-act="allow">Allow</button> <button class="limit" data-act="limit">Limit</button> <button class="block" data-act="block">Block</button> ${pxo}<button data-act="reset" title="remove this app's rule">Reset</button></tr>`;
   });
   $('appTable').innerHTML=h; $('apps_cnt').textContent=rows.length+' of '+all.length;
   $('appList').innerHTML=known.filter(a=>a.id!==0).map(a=>`<option value="${esc(a.path||a.name)}">${esc(a.name)}</option>`).join('');
@@ -309,7 +338,7 @@ function renderRules(){
   rows.forEach(({r,i})=>{
     const tgt=[...r.ip,...r.domain].join(', ')||'all traffic', dis=filtered?'disabled':'';
     h+=`<tr data-i="${i}"><td class="dim">${i+1}<td><input type="checkbox" data-a="toggle" ${r.enabled?'checked':''} style="width:auto">
-      <td>${esc(r.name)}<td><span class="tag t-${r.action}">${r.action}</span>
+      <td>${esc(r.name)}<td><span class="tag t-${r.action}">${r.action}${r.action==='proxy'?' &rarr; '+esc((r.via||[]).join(' > ')):''}</span>
       <td title="${esc(r.app.join(', '))}">${esc(r.app.map(a=>a.split(/[\\/]/).pop()).join(', ')||'any app')}<td>${esc(tgt)}
       <td>${esc((r.proto||'any')+(r.port?' : '+r.port:''))}<td>${esc(r.up)}<td>${esc(r.down)}
       <td><button data-a="up" ${dis}>&#9650;</button> <button data-a="down" ${dis}>&#9660;</button> <button data-a="edit">Edit</button> <button data-a="del">&#10005;</button></tr>`;
@@ -322,21 +351,73 @@ const PRESETS={
   'all-limit':{name:'limit-all',action:'limit',up:'10M',down:'10M'}, 'all-block':{name:'block-all',action:'block'}
 };
 function openEditor(i,tpl){
-  S.edit=i; const r=i>=0?S.cfg.rules[i]:Object.assign({name:'',action:'allow',enabled:true,app:[],ip:[],domain:[],proto:'',port:'',up:'',down:''},tpl||{});
+  S.edit=i; const r=i>=0?S.cfg.rules[i]:Object.assign({name:'',action:'allow',enabled:true,app:[],ip:[],domain:[],proto:'',port:'',up:'',down:'',via:[],udp:''},tpl||{});
   $('f_name').value=r.name; $('f_action').value=r.action; $('f_app').value=(r.app||[]).join(';');
   $('f_ip').value=(r.ip||[]).join(','); $('f_dom').value=(r.domain||[]).join(',');
   $('f_proto').value=r.proto||''; $('f_port').value=r.port||''; $('f_up').value=r.up||''; $('f_down').value=r.down||'';
+  $('f_via').value=(r.via||[]).join(','); $('f_udp').value=r.udp||''; syncEditor();
   $('f_en').value=r.enabled===false?'0':'1'; $('editor').hidden=false; $('f_name').focus();
 }
+function syncEditor(){ const px=$('f_action').value==='proxy'; $('w_via').hidden=!px; $('w_udp').hidden=!px }
 const split=(s,sep)=>s.split(sep).map(x=>x.trim()).filter(Boolean);
 async function saveRule(){
   const rule={name:'',action:$('f_action').value,enabled:$('f_en').value==='1',app:split($('f_app').value,';'),
     ip:split($('f_ip').value,','),domain:split($('f_dom').value,','),proto:$('f_proto').value,port:$('f_port').value.trim(),
-    up:$('f_up').value.trim(),down:$('f_down').value.trim()};
+    up:$('f_up').value.trim(),down:$('f_down').value.trim(),via:[],udp:''};
+  if(rule.action==='proxy'){ rule.via=split($('f_via').value,','); rule.udp=$('f_udp').value;
+    if(!rule.via.length){toast('Pick the proxy to route through (Via proxy)',true);return}
+    const miss=rule.via.filter(n=>!S.cfg.proxies.some(p=>p.name===n)); if(miss.length){toast('Unknown proxy: '+miss.join(', ')+' (add it in the Proxies tab first)',true);return} }
   let name=slug($('f_name').value.trim()||(rule.app[0]?rule.app[0].split(/[\\/]/).pop():'rule'));
   if(S.edit>=0){ rule.name=S.cfg.rules.some((r,i)=>i!==S.edit&&r.name===name)?uniq(S.cfg,name):name; S.cfg.rules[S.edit]=rule; }
   else { rule.name=uniq(S.cfg,name); S.cfg.rules.push(rule); }
   $('editor').hidden=true; await saveModel();
+}
+
+/* ---------- proxies ---------- */
+function renderProxies(){
+  if(!S.cfg)return;
+  if(S.tab==='proxies'&&document.activeElement&&document.activeElement.closest('#proxyTable'))return;
+  const st={}; ((S.px&&S.px.proxies)||[]).forEach(p=>st[p.name]=p);
+  let h='<tr><th>Name<th>Type<th>Address<th>Login<th>Used by<th class="r">Connections<th class="r">Failed<th class="r">Sent<th class="r">Received<th></tr>';
+  S.cfg.proxies.forEach((p,i)=>{
+    const c=st[p.name]||{conns:0,fails:0,up_bytes:0,down_bytes:0}, users=proxyUsers(S.cfg,p.name);
+    h+=`<tr data-i="${i}"><td><b>${esc(p.name)}</b><td>${esc(p.type)}<td>${esc(p.host)}:${esc(p.port)}
+      <td>${p.user?esc(p.user)+(p.pass?' + password':''):'<span class="dim">none</span>'}<td class="dim">${esc(users.join(', ')||'-')}
+      <td class="r">${c.conns}<td class="r">${c.fails}<td class="r">${fb(c.up_bytes)}<td class="r">${fb(c.down_bytes)}
+      <td><button data-p="test">Test</button> <button data-p="edit">Edit</button> <button data-p="del">&#10005;</button></tr>`;
+  });
+  if(!S.cfg.proxies.length)h+='<tr><td colspan="10" class="dim">No proxies yet. Press "+ Add proxy".</tr>';
+  $('proxyTable').innerHTML=h;
+  const rp=S.px&&S.px.relay_port;
+  $('relayInfo').textContent=rp?'Relay running on port '+rp+'.':'Relay is not running (it starts when a proxy rule exists; Windows service only).';
+  $('proxyList').innerHTML=S.cfg.proxies.map(p=>`<option value="${esc(p.name)}">`).join('');
+}
+function openProxyEditor(i){
+  S.pedit=i; const p=i>=0?S.cfg.proxies[i]:{name:'',type:'socks5',host:'',port:'',user:'',pass:''};
+  $('x_name').value=p.name; $('x_type').value=p.type; $('x_host').value=p.host; $('x_port').value=p.port; $('x_user').value=p.user;
+  $('x_pass').value=''; $('x_pass').placeholder=p.pass?'(unchanged - type to replace)':'(optional)';
+  $('proxyEditor').hidden=false; $('x_name').focus();
+}
+async function saveProxy(){
+  const old=S.pedit>=0?S.cfg.proxies[S.pedit]:null;
+  const host=$('x_host').value.trim(), port=$('x_port').value.trim();
+  if(!host||!port){toast('Host and port are required',true);return}
+  const name=slug($('x_name').value.trim()||host);
+  let pass=$('x_pass').value; if(!pass&&old&&old.pass==='********')pass='********';
+  const user=$('x_user').value.trim(); if(!user)pass='';
+  if(S.cfg.proxies.some((x,i)=>x.name===name&&i!==S.pedit)){toast('A proxy named "'+name+'" already exists',true);return}
+  if(old&&old.name!==name)S.cfg.rules.forEach(r=>r.via=(r.via||[]).map(n=>n===old.name?name:n));
+  const p={name,type:$('x_type').value,host,port,user,pass};
+  if(old)S.cfg.proxies[S.pedit]=p; else S.cfg.proxies.push(p);
+  $('proxyEditor').hidden=true; await saveModel();
+}
+async function testProxy(name,btn){
+  btn.disabled=true; btn.textContent='Testing...';
+  try{
+    const r=await fetch('/api/proxytest',{method:'POST',headers:{'X-NetGuard':'1','Content-Type':'text/plain'},body:name}); const j=await r.json();
+    toast(j.ok?`${name}: works - reached a public site through it in ${j.ms} ms`:`${name}: ${j.error}`,!j.ok);
+  }catch(e){toast('Test failed: '+e.message,true)}
+  btn.disabled=false; btn.textContent='Test';
 }
 
 /* ---------- defaults ---------- */
@@ -352,7 +433,7 @@ function renderDefaults(){
 /* ---------- events ---------- */
 function showTab(t){S.tab=t;
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
-  ['overview','apps','rules','defaults','config'].forEach(n=>$('tab-'+n).hidden=n!==t); if(t==='config')loadCfg(); poll();}
+  ['overview','apps','rules','proxies','defaults','config'].forEach(n=>$('tab-'+n).hidden=n!==t); if(t==='config')loadCfg(); poll();}
 $('nav').addEventListener('click',e=>{const t=e.target.dataset.tab;if(t)showTab(t)});
 $('toDefaults').onclick=e=>{e.preventDefault();showTab('defaults')};
 $('toDefaults2').onclick=e=>{e.preventDefault();showTab('defaults')};
@@ -376,7 +457,9 @@ $('appTable').addEventListener('click',async e=>{
   const up=tr.querySelector('[data-k=up]').value.trim(), down=tr.querySelector('[data-k=down]').value.trim();
   if(app.id===0){ toast('"(unknown)" traffic has no program to target. The built-in default whitelist already covers DNS/DHCP/ICMP.',true); return }
   if(act==='limit'&&!up&&!down){toast('Type an upload and/or download limit first (e.g. 512k, 2M)',true);return}
-  applyAppAction(S.cfg,app,act,up,down); await saveModel();
+  let via=[];
+  if(act==='proxy'){ const sel=tr.querySelector('[data-k=via]'); if(!sel||!sel.value){toast('Add a proxy first (Proxies tab)',true);return} via=[sel.value]; }
+  applyAppAction(S.cfg,app,act,up,down,via); await saveModel();
 });
 $('ruleTable').addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]'); if(!b||b.disabled)return; const i=+b.closest('tr').dataset.i, a=b.dataset.a, R=S.cfg.rules;
@@ -394,6 +477,17 @@ $('sysTable').addEventListener('change',async e=>{
   S.cfg.sysOff=off; await saveModel();
 });
 $('newRule').onclick=()=>openEditor(-1);
+$('f_action').onchange=syncEditor;
+$('newProxy').onclick=()=>openProxyEditor(-1);
+$('cancelProxy').onclick=()=>$('proxyEditor').hidden=true;
+$('saveProxy').onclick=saveProxy;
+$('proxyTable').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-p]'); if(!b)return; const i=+b.closest('tr').dataset.i, p=S.cfg.proxies[i], a=b.dataset.p;
+  if(a==='test')testProxy(p.name,b);
+  else if(a==='edit')openProxyEditor(i);
+  else if(a==='del'){ const u=proxyUsers(S.cfg,p.name); if(u.length){toast('In use by rule(s): '+u.join(', ')+'. Change those first.',true);return}
+    if(!confirm('Delete proxy "'+p.name+'"?'))return; S.cfg.proxies.splice(i,1); await saveModel(); }
+});
 $('cancelRule').onclick=()=>$('editor').hidden=true;
 $('saveRule').onclick=saveRule;
 $('preset').onchange=e=>{const p=PRESETS[e.target.value]; e.target.value=''; if(p)openEditor(-1,p)};
@@ -414,6 +508,7 @@ async function poll(){
     S.stats=await (await fetch('/api/stats')).json(); renderBanners();
     if(S.tab==='overview'||S.tab==='defaults'){ S.sys=(await (await fetch('/api/system')).json()).items; renderDefaults(); }
     if(S.tab==='overview'){renderOverview();await drawGraph()}
+    if(S.tab==='proxies'){ S.px=await (await fetch('/api/proxies')).json(); renderProxies(); }
     if(S.tab==='apps'||S.tab==='rules'){S.apps=(await (await fetch('/api/apps')).json()).apps; if(S.tab==='apps')renderApps()}
   }catch(e){} S.busy=false;
 }

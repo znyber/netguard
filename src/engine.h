@@ -25,11 +25,20 @@ typedef struct {
     uint32_t len;
 } ng_pkt_t;
 
-typedef enum { NG_PASS, NG_DROP, NG_DELAY } ng_act_t;
+typedef enum { NG_PASS, NG_DROP, NG_DELAY, NG_PROXY } ng_act_t;
 typedef struct {
     ng_act_t act;
     uint64_t release_ns;          /* valid for NG_DELAY: hold packet until ng_now_ns() >= this */
+    int      proxy_rule;          /* valid for NG_PROXY: index of the matching rule (see engine_proxy_chain) */
 } ng_verdict_t;
+
+/* ---- proxies (Proxifier-style routing; Windows backend) ---- */
+#define NG_PX_SOCKS5 0
+#define NG_PX_SOCKS4 1
+#define NG_PX_HTTP   2
+#define NG_MAX_HOPS  4
+typedef struct { int type; char host[128]; uint16_t port; char user[64], pass[64]; } ng_proxy_t;
+typedef struct { int n; ng_proxy_t hop[NG_MAX_HOPS]; int id[NG_MAX_HOPS]; } ng_chain_t;   /* id = index in the proxy table */
 
 int  ng_parse_ip(const uint8_t *d, size_t n, ng_ipinfo_t *o);          /* 0 ok, -1 not IP */
 void ng_fill_pkt(const ng_ipinfo_t *ip, int dir, ng_pkt_t *p);
@@ -40,7 +49,8 @@ void engine_judge(const ng_pkt_t *p, ng_verdict_t *v);
 void engine_json_stats(sb_t *o);
 int  engine_json_history(int idx, sb_t *o);  /* 0 ok, -1 bad index */
 void engine_json_apps(sb_t *o);
-void engine_json_system(sb_t *o);           /* built-in default whitelist items + live traffic */
+void engine_json_system(sb_t *o);
+void engine_json_proxies(sb_t *o);          /* proxy table with counters; passwords are never included */           /* built-in default whitelist items + live traffic */
 
 /* ---- per-application support (backend side) ---- */
 int  engine_app_id(const char *path_utf8);   /* interns an executable path, returns id >= 1 */
@@ -55,6 +65,11 @@ void engine_set_paused(int on);              /* pause = everything passes, backe
 int  engine_is_paused(void);
 
 /* ---- GUI config API ---- */
+int  engine_proxy_chain(int rule, ng_chain_t *out);                /* chain used by a proxy rule; 0 ok */
+int  engine_proxy_by_name(const char *name, ng_chain_t *out);       /* single proxy as a 1-hop chain; 0 ok */
+void engine_proxy_account(int proxy_id, uint64_t up, uint64_t down, int ok);
+int  engine_has_proxy_rules(void);                                  /* any enabled action=proxy rule? */
+void engine_set_relay_port(int port);                               /* 0 = relay not running */
 int  engine_get_config(sb_t *o);
 int  engine_save_config(const char *text, size_t n, char *err, size_t errn);  /* validate, apply, persist */
 

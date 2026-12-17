@@ -14,10 +14,11 @@
 #define MAX_RAPPS 4
 #define MAX_APPS  256
 #define PATHLEN   260
+#define MAX_PROXIES 16
 #define HIST      180            /* seconds of history kept per series */
 
-enum { A_ALLOW, A_LIMIT, A_BLOCK };
-static const char *act_name[] = { "allow", "limit", "block" };
+enum { A_ALLOW, A_LIMIT, A_BLOCK, A_PROXY };
+static const char *act_name[] = { "allow", "limit", "block", "proxy" };
 
 typedef struct { uint8_t a[16]; uint8_t prefix; } net_t;
 
@@ -31,6 +32,8 @@ typedef struct {
     net_t    dyn[MAX_NETS];  int n_dyn;   /* resolved from domain= */
     char     app[MAX_RAPPS][PATHLEN]; uint8_t app_is_path[MAX_RAPPS]; int n_app;  /* lowercase */
     int      loop_ok;                     /* has a loopback net -> may match localhost traffic */
+    char     via[NG_MAX_HOPS][32]; int n_via; int via_idx[NG_MAX_HOPS];   /* action=proxy: chain of proxy names */
+    int      udp_block;                   /* action=proxy: drop UDP of this rule instead of letting it go direct */
     uint64_t rate[2];                     /* bytes/s per direction, 0 = unlimited */
     uint64_t next_free[2];                /* shaper virtual clock (ns) */
     uint64_t last_log_ns; uint32_t suppressed;
@@ -50,7 +53,16 @@ typedef struct {                          /* one executable that produced traffi
     uint32_t gen; uint64_t bits[MAX_RULES / 64];   /* cache: which rules' app= match this app */
 } app_t;
 
-typedef struct { uint64_t qns; int def_block, filtering; int sys_en[16]; } glob_t;
+typedef struct {
+    char name[32]; int type; char host[128]; uint16_t port; char user[64], pass[64];
+    uint64_t bytes[2]; uint32_t conns, fails;
+} proxy_t;
+
+typedef struct {
+    uint64_t qns; int def_block, filtering; int sys_en[16];
+    proxy_t px[MAX_PROXIES]; int npx;                 /* parsed proxies */
+    proxy_t old[MAX_PROXIES]; int nold;               /* current ones: source of passwords shown as ******** */
+} glob_t;
 
 /* ---- built-in default whitelist: evaluated BEFORE any user rule, matched by protocol/port (not by app,
  *      because DHCP/DNS/time run as services inside svchost.exe). Each item can be switched off. ---- */
@@ -82,6 +94,8 @@ static sys_t sysr[] = {
 #define NSYS ((int)(sizeof sysr / sizeof sysr[0]))
 
 static rule_t  *rules;  static int nrules;
+static proxy_t  proxies[MAX_PROXIES]; static int nproxies;
+static volatile int relay_port;
 static ctr_t   *ctr;                      /* [0]=TOTAL [1]=unmatched [2+i]=rule i */
 static app_t   *apps;   static int napps = 1;     /* apps[0] = "(unknown)" */
 static ng_mutex lk;
@@ -260,6 +274,54 @@ static int parse_config(const char *path, rule_t *out, int *nout, glob_t *g) {
             }
             goto nextline;
         }
+        if (!strcmp(tok, "proxy")) {                         /* proxy name=corp type=socks5 host=h port=1080 [user=u] [pass=p] */
+            if (g->npx >= MAX_PROXIES) ERR("too many proxies (max %d)", MAX_PROXIES);
+            proxy_t *x = &g->px[g->npx];
+            memset(x, 0, sizeof *x); x->type = -1;
+            while ((tok = next_tok(&sp))) {
+                char *eq = strchr(tok, '=');
+                if (!eq) ERR("expected key=value, got '%s'", tok);
+                *eq = 0;
+                const char *k = tok, *v = eq + 1;
+                if (!strcmp(k, "name")) {
+                    if (!*v || strlen(v) >= sizeof x->name) ERR("bad proxy name");
+                    for (const char *c = v; *c; c++)
+                        if (!isalnum((unsigned char)*c) && *c != '-' && *c != '_' && *c != '.') ERR("proxy name may only contain letters, digits, - _ .");
+                    for (int i = 0; i < g->npx; i++) if (!strcmp(g->px[i].name, v)) ERR("duplicate proxy name '%s'", v);
+                    snprintf(x->name, sizeof x->name, "%s", v);
+                } else if (!strcmp(k, "type")) {
+                    if      (!strcmp(v, "socks5")) x->type = NG_PX_SOCKS5;
+                    else if (!strcmp(v, "socks4")) x->type = NG_PX_SOCKS4;
+                    else if (!strcmp(v, "http") || !strcmp(v, "https")) x->type = NG_PX_HTTP;
+                    else ERR("proxy type must be socks5|socks4|http");
+                } else if (!strcmp(k, "host")) {
+                    if (!*v || strlen(v) >= sizeof x->host) ERR("bad proxy host");
+                    for (const char *c = v; *c; c++) if (*c == ' ' || *c == '/' || *c == '\\') ERR("bad proxy host '%s'", v);
+                    snprintf(x->host, sizeof x->host, "%s", v);
+                } else if (!strcmp(k, "port")) {
+                    int pt = atoi(v); if (pt < 1 || pt > 65535) ERR("bad proxy port");
+                    x->port = (uint16_t)pt;
+                } else if (!strcmp(k, "user")) {
+                    if (strlen(v) >= sizeof x->user) ERR("proxy user too long (max 63)");
+                    snprintf(x->user, sizeof x->user, "%s", v);
+                } else if (!strcmp(k, "pass")) {
+                    if (strlen(v) >= sizeof x->pass) ERR("proxy password too long (max 63)");
+                    snprintf(x->pass, sizeof x->pass, "%s", v);
+                } else ERR("unknown proxy key '%s'", k);
+            }
+            if (!x->name[0]) ERR("proxy needs name=");
+            if (x->type < 0) ERR("proxy '%s' needs type=socks5|socks4|http", x->name);
+            if (!x->host[0] || !x->port) ERR("proxy '%s' needs host= and port=", x->name);
+            if (x->user[0] && x->type == NG_PX_SOCKS4) ERR("socks4 has no password login; use socks5 or http");
+            if (!strcmp(x->pass, "********")) {                /* GUI placeholder: keep the stored password */
+                int found = 0;
+                for (int i = 0; i < g->nold; i++)
+                    if (!strcmp(g->old[i].name, x->name)) { snprintf(x->pass, sizeof x->pass, "%s", g->old[i].pass); found = 1; }
+                if (!found) ERR("proxy '%s': password missing (type it again)", x->name);
+            }
+            g->npx++;
+            goto nextline;
+        }
         if (!strcmp(tok, "system")) {                       /* system name=sys-dns enabled=no */
             char nm[48] = ""; int en = 1, found = -1;
             while ((tok = next_tok(&sp))) {
@@ -293,7 +355,8 @@ static int parse_config(const char *path, rule_t *out, int *nout, glob_t *g) {
                 if      (!strcmp(v, "allow")) r->action = A_ALLOW;
                 else if (!strcmp(v, "limit")) r->action = A_LIMIT;
                 else if (!strcmp(v, "block")) r->action = A_BLOCK;
-                else ERR("action must be allow|limit|block");
+                else if (!strcmp(v, "proxy")) r->action = A_PROXY;
+                else ERR("action must be allow|limit|block|proxy");
             } else if (!strcmp(k, "enabled")) {
                 if      (!strcmp(v, "yes")) r->enabled = 1;
                 else if (!strcmp(v, "no"))  r->enabled = 0;
@@ -322,6 +385,16 @@ static int parse_config(const char *path, rule_t *out, int *nout, glob_t *g) {
                 if (sscanf(v, "%d-%d", &lo, &hi) != 2) { if (sscanf(v, "%d", &lo) != 1) ERR("bad port"); hi = lo; }
                 if (lo < 1 || hi > 65535 || lo > hi) ERR("bad port range");
                 r->port_lo = (uint16_t)lo; r->port_hi = (uint16_t)hi;
+            } else if (!strcmp(k, "via")) {                       /* via=corp or via=a,b (chain) */
+                char tmp[200]; snprintf(tmp, sizeof tmp, "%s", v);
+                for (char *t = strtok(tmp, ","); t; t = strtok(NULL, ",")) {
+                    if (r->n_via >= NG_MAX_HOPS || !*t || strlen(t) >= sizeof r->via[0]) ERR("bad via list (max %d proxies per chain)", NG_MAX_HOPS);
+                    snprintf(r->via[r->n_via++], sizeof r->via[0], "%s", t);
+                }
+            } else if (!strcmp(k, "udp")) {
+                if      (!strcmp(v, "block"))  r->udp_block = 1;
+                else if (!strcmp(v, "direct")) r->udp_block = 0;
+                else ERR("udp must be direct|block");
             } else if (!strcmp(k, "up")) {
                 if (parse_rate(v, &r->rate[NG_OUT])) ERR("bad rate '%s' (use e.g. 512k, 2M)", v);
             } else if (!strcmp(k, "down")) {
@@ -331,11 +404,24 @@ static int parse_config(const char *path, rule_t *out, int *nout, glob_t *g) {
         if (r->action < 0) ERR("rule needs action=allow|limit|block");
         if (!r->name[0]) snprintf(r->name, sizeof r->name, "rule%d", n + 1);
         if (r->action == A_LIMIT && !r->rate[0] && !r->rate[1]) ERR("limit rule needs up= and/or down=");
+        if (r->action == A_PROXY && !r->n_via) ERR("proxy rule needs via=<proxy name>");
+        if (r->action != A_PROXY && (r->n_via || r->udp_block)) ERR("via= / udp= only belong to action=proxy rules");
         for (int i = 0; i < r->n_nets; i++) if (net_is_loopback(&r->nets[i])) r->loop_ok = 1;
         n++;
 nextline: ;
     }
     fclose(f);
+    for (int i = 0; i < n && !bad; i++)                       /* proxies may be defined after the rules that use them */
+        for (int k = 0; k < out[i].n_via; k++) {
+            int j = -1;
+            for (int q = 0; q < g->npx; q++) if (!strcmp(g->px[q].name, out[i].via[k])) j = q;
+            if (j < 0) {
+                ng_log(NG_LOG_ERROR, "%s: rule '%s': unknown proxy '%s'", path, out[i].name, out[i].via[k]);
+                if (!perr[0]) snprintf(perr, sizeof perr, "rule '%s': unknown proxy '%s'", out[i].name, out[i].via[k]);
+                bad = 1; break;
+            }
+            out[i].via_idx[k] = j;
+        }
     if (bad) return -1;
     *nout = n;
     return 0;
@@ -345,10 +431,14 @@ nextline: ;
 static int apply_file(const char *path) {
     rule_t *tmp = calloc(MAX_RULES, sizeof *tmp);
     if (!tmp) { snprintf(perr, sizeof perr, "out of memory"); return -1; }
-    glob_t g = { max_queue_ns, default_block, filtering, { 0 } };
+    glob_t *gp = calloc(1, sizeof *gp);
+    if (!gp) { free(tmp); snprintf(perr, sizeof perr, "out of memory"); return -1; }
+    #define g (*gp)
+    g.qns = max_queue_ns; g.def_block = default_block; g.filtering = filtering;
     for (int i = 0; i < 16; i++) g.sys_en[i] = 1;          /* absent from the file = enabled */
+    ng_mutex_lock(&lk); memcpy(g.old, proxies, sizeof g.old); g.nold = nproxies; ng_mutex_unlock(&lk);
     int n = 0;
-    if (parse_config(path, tmp, &n, &g)) { free(tmp); return -1; }
+    if (parse_config(path, tmp, &n, &g)) { free(tmp); free(gp); return -1; }
     ng_mutex_lock(&lk);
     for (int i = 0; i < n; i++)               /* keep resolved domain IPs across reloads */
         for (int j = 0; j < nrules; j++)
@@ -358,12 +448,20 @@ static int apply_file(const char *path) {
             }
     memset(rules, 0, MAX_RULES * sizeof *rules);
     memcpy(rules, tmp, (size_t)n * sizeof *rules);
+    for (int i = 0; i < g.npx; i++)                        /* keep proxy counters across reloads */
+        for (int j = 0; j < nproxies; j++)
+            if (!strcmp(g.px[i].name, proxies[j].name)) {
+                memcpy(g.px[i].bytes, proxies[j].bytes, sizeof g.px[i].bytes);
+                g.px[i].conns = proxies[j].conns; g.px[i].fails = proxies[j].fails;
+            }
+    memset(proxies, 0, sizeof proxies); memcpy(proxies, g.px, (size_t)g.npx * sizeof g.px[0]); nproxies = g.npx;
     nrules = n; max_queue_ns = g.qns; default_block = g.def_block; filtering = g.filtering;
     for (int i = 0; i < NSYS; i++) sysr[i].enabled = g.sys_en[i];
     rules_gen++;
     memset(&ctr[2], 0, MAX_RULES * sizeof *ctr);
     ng_mutex_unlock(&lk);
-    free(tmp);
+    free(tmp); free(gp);
+    #undef g
     resolve_now = 1;
     return 0;
 }
@@ -383,12 +481,135 @@ int engine_load(const char *path) {
     return 0;
 }
 
+/* ------------------------------------------------------------ proxies */
+static void fill_hop(ng_proxy_t *h, const proxy_t *x) {
+    h->type = x->type; h->port = x->port;
+    snprintf(h->host, sizeof h->host, "%s", x->host);
+    snprintf(h->user, sizeof h->user, "%s", x->user);
+    snprintf(h->pass, sizeof h->pass, "%s", x->pass);
+}
+
+int engine_proxy_chain(int rule, ng_chain_t *out) {
+    int rc = -1;
+    ng_mutex_lock(&lk);
+    if (rule >= 0 && rule < nrules && rules[rule].action == A_PROXY && rules[rule].n_via > 0) {
+        const rule_t *r = &rules[rule];
+        memset(out, 0, sizeof *out);
+        rc = 0;
+        for (int k = 0; k < r->n_via && k < NG_MAX_HOPS; k++) {
+            int id = r->via_idx[k];
+            if (id < 0 || id >= nproxies) { rc = -1; break; }
+            fill_hop(&out->hop[k], &proxies[id]); out->id[k] = id; out->n = k + 1;
+        }
+    }
+    ng_mutex_unlock(&lk);
+    return rc;
+}
+
+int engine_proxy_by_name(const char *name, ng_chain_t *out) {
+    int rc = -1;
+    ng_mutex_lock(&lk);
+    for (int i = 0; i < nproxies; i++)
+        if (!strcmp(proxies[i].name, name)) { memset(out, 0, sizeof *out); fill_hop(&out->hop[0], &proxies[i]); out->id[0] = i; out->n = 1; rc = 0; }
+    ng_mutex_unlock(&lk);
+    return rc;
+}
+
+void engine_proxy_account(int id, uint64_t up, uint64_t down, int ok) {
+    ng_mutex_lock(&lk);
+    if (id >= 0 && id < nproxies) {
+        proxies[id].bytes[NG_OUT] += up; proxies[id].bytes[NG_IN] += down;
+        if (ok) proxies[id].conns++; else proxies[id].fails++;
+    }
+    ng_mutex_unlock(&lk);
+}
+
+int engine_has_proxy_rules(void) {
+    int w = 0;
+    if (!rules) return 0;
+    ng_mutex_lock(&lk);
+    for (int i = 0; i < nrules; i++) if (rules[i].enabled && rules[i].action == A_PROXY) w = 1;
+    ng_mutex_unlock(&lk);
+    return w;
+}
+
+void engine_set_relay_port(int port) { relay_port = port; }
+
+void engine_json_proxies(sb_t *o) {
+    static const char *tn[] = { "socks5", "socks4", "http" };
+    ng_mutex_lock(&lk);
+    sb_printf(o, "{\"relay_port\":%d,\"proxies\":[", (int)relay_port);
+    for (int i = 0; i < nproxies; i++) {
+        const proxy_t *x = &proxies[i];
+        sb_printf(o, "%s{\"name\":\"%s\",\"type\":\"%s\",\"host\":", i ? "," : "", x->name, tn[x->type]);
+        json_str(o, x->host);
+        sb_printf(o, ",\"port\":%u,\"user\":", (unsigned)x->port); json_str(o, x->user);
+        sb_printf(o, ",\"has_pass\":%s,\"conns\":%u,\"fails\":%u,\"up_bytes\":%llu,\"down_bytes\":%llu}",
+                  x->pass[0] ? "true" : "false", x->conns, x->fails,
+                  (unsigned long long)x->bytes[NG_OUT], (unsigned long long)x->bytes[NG_IN]);
+    }
+    sb_printf(o, "]}");
+    ng_mutex_unlock(&lk);
+}
+
+/* The GUI never sees proxy passwords: on the way out they become ********, on the way in ******** is
+ * replaced by the stored password again (see also the placeholder handling in parse_config). */
+static int next_span(const char *l, size_t ll, size_t *q, size_t *ts, size_t *te) {
+    while (*q < ll && (l[*q] == ' ' || l[*q] == '\t')) (*q)++;
+    if (*q >= ll || l[*q] == '\r') return 0;
+    *ts = *q;
+    int inq = 0;
+    while (*q < ll && (inq || !(l[*q] == ' ' || l[*q] == '\t' || l[*q] == '\r'))) { if (l[*q] == '"') inq = !inq; (*q)++; }
+    *te = *q;
+    return 1;
+}
+
+static void rewrite_proxy_pass(const char *in, size_t n, sb_t *out, int unmask) {
+    size_t i = 0;
+    while (i < n) {
+        size_t e = i; while (e < n && in[e] != '\n') e++;
+        const char *l = in + i; size_t ll = e - i, q = 0, ts, te, ps = 0, pe = 0;
+        int is_px = 0, have_pass = 0; char name[40] = "";
+        if (next_span(l, ll, &q, &ts, &te) && te - ts == 5 && !strncmp(l + ts, "proxy", 5)) {
+            is_px = 1;
+            while (next_span(l, ll, &q, &ts, &te)) {
+                if (te - ts > 5 && !strncmp(l + ts, "pass=", 5)) { ps = ts; pe = te; have_pass = 1; }
+                else if (te - ts > 5 && !strncmp(l + ts, "name=", 5)) {
+                    size_t k = 0;
+                    for (size_t c = ts + 5; c < te && k + 1 < sizeof name; c++) if (l[c] != '"') name[k++] = l[c];
+                    name[k] = 0;
+                }
+            }
+        }
+        if (is_px && have_pass && !unmask) {
+            sb_putn(out, l, ps); sb_putn(out, "pass=********", 13); sb_putn(out, l + pe, ll - pe);
+        } else if (is_px && have_pass && unmask && pe - ps == 13 && !strncmp(l + ps, "pass=********", 13)) {
+            char pw[64] = "";
+            ng_mutex_lock(&lk);
+            for (int k = 0; k < nproxies; k++) if (!strcmp(proxies[k].name, name)) snprintf(pw, sizeof pw, "%s", proxies[k].pass);
+            ng_mutex_unlock(&lk);
+            if (!pw[0]) sb_putn(out, l, ll);                               /* unknown proxy: parse will complain */
+            else {
+                int quote = strchr(pw, ' ') || strchr(pw, '\t') || strchr(pw, '#');
+                sb_putn(out, l, ps);
+                sb_printf(out, quote ? "pass=\"%s\"" : "pass=%s", pw);
+                sb_putn(out, l + pe, ll - pe);
+            }
+        } else sb_putn(out, l, ll);
+        if (e < n) sb_putn(out, "\n", 1);
+        i = e + 1;
+    }
+}
+
 int engine_get_config(sb_t *o) {
     FILE *f = fopen(cfg_path, "rb");
     if (!f) return -1;
     char buf[4096]; size_t n;
-    while ((n = fread(buf, 1, sizeof buf, f)) > 0) sb_printf(o, "%.*s", (int)n, buf);
+    sb_t raw = { 0 };
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0) sb_putn(&raw, buf, n);
     fclose(f);
+    if (raw.p) rewrite_proxy_pass(raw.p, raw.n, o, 0);
+    sb_free(&raw);
     return 0;
 }
 
@@ -399,7 +620,10 @@ int engine_save_config(const char *text, size_t n, char *err, size_t errn) {
     snprintf(bak, sizeof bak, "%s.bak", cfg_path);
     FILE *f = fopen(tmp, "wb");
     if (!f) { snprintf(err, errn, "cannot write %s", tmp); return -1; }
-    fwrite(text, 1, n, f); fclose(f);
+    sb_t full = { 0 };
+    rewrite_proxy_pass(text, n, &full, 1);                          /* ******** -> the stored password */
+    if (full.p) fwrite(full.p, 1, full.n, f); else fwrite(text, 1, n, f);
+    fclose(f); sb_free(&full);
     if (apply_file(tmp)) {                    /* parse errors leave the running rules untouched */
         snprintf(err, errn, "%s", perr[0] ? perr : "invalid configuration");
         remove(tmp);
@@ -514,7 +738,7 @@ void engine_judge(const ng_pkt_t *p, ng_verdict_t *v) {
     int d = p->dir & 1, hit = -1, sys_hit = -1, kind = 0, logit = 0;
     int appid = (p->app > 0 && p->app < MAX_APPS) ? p->app : 0;
     uint32_t supp = 0; char name[48] = "", appname[64] = "";
-    v->act = NG_PASS; v->release_ns = now;
+    v->act = NG_PASS; v->release_ns = now; v->proxy_rule = -1;
 
     /* never filter ourselves (DNS lookups, dashboard) */
     if ((self_app > 0 && appid == self_app) ||
@@ -549,6 +773,9 @@ void engine_judge(const ng_pkt_t *p, ng_verdict_t *v) {
             if (nf <= now)                      r->next_free[d] = now + tx;         /* line idle: send now */
             else if (nf - now > max_queue_ns) { v->act = NG_DROP; kind = 2; }     /* backlog too deep    */
             else { v->act = NG_DELAY; v->release_ns = nf; r->next_free[d] = nf + tx; }
+        } else if (r->action == A_PROXY) {
+            if (p->proto == 6) { v->act = NG_PROXY; v->proxy_rule = hit; }              /* TCP: route through the proxy */
+            else if (p->proto == 17 && r->udp_block) { v->act = NG_DROP; kind = 1; }    /* UDP: direct unless udp=block */
         }
     } else if (filtering && !paused && default_block && app_support && !p->loopback) {
         v->act = NG_DROP; kind = 3;                                                /* default: block */
@@ -628,11 +855,11 @@ void engine_json_stats(sb_t *o) {
     for (int i = 0; i < nrules; i++) if (rules[i].enabled && rules[i].loop_ok) wants = 1;
     int last = (hist_pos + HIST - 1) % HIST;
     sb_printf(o, "{\"queue_ms\":%llu,\"default\":\"%s\",\"filtering\":%s,\"app_support\":%s,"
-                 "\"loopback_wanted\":%s,\"loopback_active\":%s,\"enforcing\":%s,\"paused\":%s,\"rules\":[",
+                 "\"loopback_wanted\":%s,\"loopback_active\":%s,\"enforcing\":%s,\"paused\":%s,\"relay_port\":%d,\"rules\":[",
               (unsigned long long)(max_queue_ns / 1000000ull), default_block ? "block" : "allow",
               filtering ? "true" : "false", app_support ? "true" : "false",
               wants ? "true" : "false", loopback_active ? "true" : "false", capture_enforcing ? "true" : "false",
-              paused ? "true" : "false");
+              paused ? "true" : "false", (int)relay_port);
     for (int i = 0; i < 2 + nrules; i++) {
         const rule_t *r = i >= 2 ? &rules[i - 2] : NULL;
         const ctr_t  *c = &ctr[i];
@@ -749,7 +976,7 @@ static void resolver_pass(void) {
 static void sampler_thread(void *arg) {
     (void)arg;
     uint64_t last = ng_now_ns();
-    int warned = 0;
+    int warned = 0, px_warned = 0, ticks = 0;
     while (ng_running) {
         ng_sleep_ms(1000);
         uint64_t now = ng_now_ns();
@@ -758,6 +985,10 @@ static void sampler_thread(void *arg) {
             ng_log(NG_LOG_WARN, "default=block is IGNORED: this backend cannot identify applications (Windows backend only)");
             warned = 1;
         } else if (!default_block) warned = 0;
+        if (++ticks == 6 && !px_warned && !relay_port && engine_has_proxy_rules()) {
+            ng_log(NG_LOG_WARN, "proxy rules exist but the proxy relay is not running (Windows backend only): those connections go DIRECT");
+            px_warned = 1;
+        }
         struct stat st;                              /* hot-reload when the file is edited by hand */
         if (cfg_path[0] && !stat(cfg_path, &st) && st.st_mtime != cfg_mtime) {
             char p[sizeof cfg_path];

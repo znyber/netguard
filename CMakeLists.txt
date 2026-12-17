@@ -6,7 +6,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 option(NG_SIM_ONLY    "Build without an OS packet backend (simulator + GUI only)" OFF)
 option(NG_NO_RESOURCES "Windows: build without the icon/manifest resources (fallback if windres fails)" OFF)
 
-set(NG_SRC src/main.c src/engine.c src/util.c src/delayq.c src/web.c src/sim.c)
+set(NG_SRC src/main.c src/engine.c src/util.c src/delayq.c src/web.c src/sim.c src/relay.c src/nat.c)
 if(NG_SIM_ONLY)
   list(APPEND NG_SRC src/backend_stub.c)
 elseif(WIN32)

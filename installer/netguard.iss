@@ -57,12 +57,16 @@ Name: "{autodesktop}\NetGuard"; Filename: "{app}\netguard.exe"; Parameters: "--t
 [Run]
 ; 1) the engine: a Windows service (starts at boot, no console, restarts itself after a crash)
 Filename: "{app}\netguard.exe"; Parameters: "--install-service"; Flags: runhidden waituntilterminated; StatusMsg: "Installing and starting the NetGuard service..."
+; 1b) the proxy relay listens on a local port; Windows Firewall must let netguard.exe accept TCP (it refuses anything not redirected by NetGuard itself)
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""NetGuard proxy relay"""; Flags: runhidden waituntilterminated
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""NetGuard proxy relay"" dir=in action=allow program=""{app}\netguard.exe"" protocol=TCP"; Flags: runhidden waituntilterminated; StatusMsg: "Allowing the proxy relay in Windows Firewall..."
 ; 2) tray icon at logon, for the user who is installing (runs un-elevated)
 Filename: "{app}\netguard.exe"; Parameters: "--tray-autorun-on"; Flags: runhidden waituntilterminated runasoriginaluser; Tasks: trayautostart
 ; 3) show the tray icon now
 Filename: "{app}\netguard.exe"; Parameters: "--tray"; Description: "Show the NetGuard tray icon now"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallRun]
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""NetGuard proxy relay"""; Flags: runhidden waituntilterminated; RunOnceId: "NgDelFirewall"
 Filename: "{app}\netguard.exe"; Parameters: "--remove-service"; Flags: runhidden waituntilterminated; RunOnceId: "NgRemoveService"
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM netguard.exe"; Flags: runhidden waituntilterminated; RunOnceId: "NgKillTray"
 Filename: "{sys}\sc.exe"; Parameters: "stop WinDivert";   Flags: runhidden waituntilterminated; RunOnceId: "NgStopDriver"

@@ -2,6 +2,7 @@
 #include "common.h"
 #include "engine.h"
 #include "web.h"
+#include "relay.h"
 #include "index_html.h"          /* generated from web/index.html by tools/embed.py */
 #include <ctype.h>
 #ifndef _WIN32
@@ -151,6 +152,22 @@ static void handle(sock_t c) {
                 sb_printf(&o, "\"}");
                 reply(c, 400, "application/json", o.p, o.n); sb_free(&o);
             }
+        } else if (!strcmp(path, "/api/proxytest")) {          /* body = proxy name: can it open a connection to a public site? */
+            char name[64]; ng_chain_t ch; char err[200] = ""; sb_t o = { 0 };
+            snprintf(name, sizeof name, "%.*s", blen < 63 ? blen : 63, body);
+            if (engine_proxy_by_name(name, &ch)) sb_printf(&o, "{\"ok\":false,\"error\":\"unknown proxy\"}");
+            else {
+                uint64_t t0 = ng_now_ns();
+                long long sk = relay_chain_connect(&ch, "www.example.com", 0, 443, 6000, err, sizeof err);
+                unsigned ms = (unsigned)((ng_now_ns() - t0) / 1000000ull);
+                if (sk >= 0) { relay_close_socket(sk); sb_printf(&o, "{\"ok\":true,\"ms\":%u}", ms); }
+                else {
+                    sb_printf(&o, "{\"ok\":false,\"ms\":%u,\"error\":\"", ms);
+                    for (const char *e = err; *e; e++) { if (*e == '"' || *e == '\\') sb_printf(&o, "\\"); if ((unsigned char)*e >= 0x20) sb_printf(&o, "%c", *e); }
+                    sb_printf(&o, "\"}");
+                }
+            }
+            reply(c, 200, "application/json", o.p, o.n); sb_free(&o);
         } else if (!strcmp(path, "/api/pause")) {           /* body "1" = pause, "0" = resume */
             engine_set_paused(blen > 0 && body[0] == '1');
             reply_str(c, 200, "application/json", engine_is_paused() ? "{\"ok\":true,\"paused\":true}" : "{\"ok\":true,\"paused\":false}");
@@ -162,6 +179,9 @@ static void handle(sock_t c) {
         reply(c, 200, "text/html; charset=utf-8", (const char *)ng_index_html, ng_index_html_len);
     } else if (!strcmp(path, "/api/stats")) {
         sb_t o = { 0 }; engine_json_stats(&o);
+        reply(c, 200, "application/json", o.p ? o.p : "{}", o.n); sb_free(&o);
+    } else if (!strcmp(path, "/api/proxies")) {
+        sb_t o = { 0 }; engine_json_proxies(&o);
         reply(c, 200, "application/json", o.p ? o.p : "{}", o.n); sb_free(&o);
     } else if (!strcmp(path, "/api/system")) {
         sb_t o = { 0 }; engine_json_system(&o);

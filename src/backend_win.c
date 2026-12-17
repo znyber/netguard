@@ -12,6 +12,8 @@
 #include "engine.h"
 #include "backend.h"
 #include "delayq.h"
+#include "relay.h"
+#include "nat.h"
 #include <windivert.h>
 #include <mmsystem.h>     /* timeBeginPeriod; links with winmm */
 #include <iphlpapi.h>     /* GetExtendedTcpTable; links with iphlpapi */
@@ -247,6 +249,7 @@ static int resolve_app(const ng_ipinfo_t *ip, int outbound) {
 typedef struct { WINDIVERT_ADDRESS addr; UINT len; uint8_t data[]; } held_t;
 
 static int          g_apps_ok;
+static volatile int g_proxy_active;                         /* relay + NAT table are up */
 static volatile int g_mode_enf = -1, g_mode_loop = -1;     /* what the open handle was opened for */
 
 void backend_release(void *cookie) {
@@ -260,7 +263,23 @@ void backend_stop(void) {
     if (g_h  != INVALID_HANDLE_VALUE) WinDivertShutdown(g_h,  WINDIVERT_SHUTDOWN_BOTH);
     if (g_hf != INVALID_HANDLE_VALUE) WinDivertShutdown(g_hf, WINDIVERT_SHUTDOWN_BOTH);
 }
+/* Proxy routing: start the local relay once a proxy rule exists. */
+static void ensure_relay(void) {
+    static int warned;
+    if (g_proxy_active || !engine_has_proxy_rules()) return;
+    int p = relay_start(18080, nat_lookup);
+    if (p < 0) {
+        if (!warned++) ng_log(NG_LOG_ERROR, "proxy relay could not open a port (18080-18089 busy?): proxy rules go DIRECT");
+        return;
+    }
+    nat_init((uint16_t)p);
+    engine_set_relay_port(p);
+    g_proxy_active = 1;
+    ng_log(NG_LOG_INFO, "proxy relay listening on port %d (Windows Firewall must allow inbound TCP for netguard.exe)", p);
+}
+
 void backend_cleanup(void) {
+    relay_stop();
     if (g_h  != INVALID_HANDLE_VALUE) { WinDivertClose(g_h);  g_h  = INVALID_HANDLE_VALUE; }
     if (g_hf != INVALID_HANDLE_VALUE) { WinDivertClose(g_hf); g_hf = INVALID_HANDLE_VALUE; }
 }
@@ -345,11 +364,30 @@ static void packet_loop(int enforce) {
             ng_verdict_t v; v.act = NG_PASS; v.release_ns = 0;
             ng_ipinfo_t ip;
             if (ng_parse_ip(p, plen, &ip) == 0) {
-                ng_pkt_t pkt;
-                ng_fill_pkt(&ip, a->Outbound ? NG_OUT : NG_IN, &pkt);   /* loopback packets are always "outbound" */
-                pkt.loopback = (uint8_t)a->Loopback;
-                pkt.app = g_apps_ok ? (int16_t)resolve_app(&ip, a->Outbound) : 0;
-                engine_judge(&pkt, &v);
+                int handled = 0, v4 = (p[0] >> 4) == 4;
+                if (enforce && g_proxy_active && ip.proto == 6 && a->Outbound && !a->Loopback && v4) {
+                    /* packets of connections we already route through a proxy: client -> relay and relay -> client */
+                    handled = ip.sport == (uint16_t)relay_port() ? nat_from_relay(p, plen) : nat_to_relay(p, plen, 0, NULL);
+                    if (handled) { a->Outbound = 0; WinDivertHelperCalcChecksums(p, plen, a, 0); }   /* delivered as INBOUND */
+                }
+                if (!handled) {
+                    ng_pkt_t pkt;
+                    ng_fill_pkt(&ip, a->Outbound ? NG_OUT : NG_IN, &pkt);   /* loopback packets are always "outbound" */
+                    pkt.loopback = (uint8_t)a->Loopback;
+                    pkt.app = g_apps_ok ? (int16_t)resolve_app(&ip, a->Outbound) : 0;
+                    engine_judge(&pkt, &v);
+                    if (v.act == NG_PROXY) {
+                        int done = 0;
+                        if (!v4) v.act = NG_DROP;                       /* IPv6 is not proxied yet: fail closed, apps fall back to IPv4 */
+                        else if (enforce && g_proxy_active && a->Outbound && !a->Loopback && nat_is_ipv4_tcp_syn(p, plen)) {
+                            ng_chain_t ch;                              /* only a fresh connection (SYN) can be redirected */
+                            if (engine_proxy_chain(v.proxy_rule, &ch) == 0 && nat_to_relay(p, plen, 1, &ch)) {
+                                a->Outbound = 0; WinDivertHelperCalcChecksums(p, plen, a, 0); done = 1;
+                            }
+                        }
+                        if (!done && v.act == NG_PROXY) v.act = NG_PASS;   /* mid-stream packet or relay down: goes direct */
+                    }
+                }
             }
             if (enforce) {
                 if (v.act == NG_DROP) {
@@ -383,6 +421,8 @@ static void mode_thread(void *arg) {
     (void)arg;
     while (ng_running) {
         ng_sleep_ms(500);
+        ensure_relay();
+        if (g_proxy_active) nat_sweep();
         int enf = engine_needs_enforcement(), loop = engine_wants_loopback();
         if ((enf != g_mode_enf || loop != g_mode_loop) && g_h != INVALID_HANDLE_VALUE)
             WinDivertShutdown(g_h, WINDIVERT_SHUTDOWN_RECV);
@@ -410,6 +450,7 @@ int backend_run(const ng_backend_opts_t *o) {
         ng_log(NG_LOG_WARN, "flow layer unavailable (%lu: %s) - per-application rules are DISABLED", (unsigned long)e, open_err(e));
     }
 
+    ensure_relay();
     if (ring_init()) { ng_log(NG_LOG_ERROR, "out of memory (packet ring)"); return -1; }
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);   /* don't get starved by busy apps */
     ng_thread_start(mode_thread, NULL);

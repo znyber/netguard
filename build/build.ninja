@@ -51,8 +51,6 @@ build CMakeFiles/netguard.dir/src/main.c.obj: C_COMPILER__netguard_unscanned_ R$
   INCLUDES = -IC:/WinDivert-2.2.2-A/include
   OBJECT_DIR = CMakeFiles\netguard.dir
   OBJECT_FILE_DIR = CMakeFiles\netguard.dir\src
-  TARGET_COMPILE_PDB = CMakeFiles\netguard.dir\
-  TARGET_PDB = netguard.pdb
   TARGET_SUPPORT_DIR = CMakeFiles\netguard.dir
 
 build CMakeFiles/netguard.dir/src/engine.c.obj: C_COMPILER__netguard_unscanned_ R$:/netguard/src/engine.c || cmake_object_order_depends_target_netguard
@@ -62,8 +60,6 @@ build CMakeFiles/netguard.dir/src/engine.c.obj: C_COMPILER__netguard_unscanned_ 
   INCLUDES = -IC:/WinDivert-2.2.2-A/include
   OBJECT_DIR = CMakeFiles\netguard.dir
   OBJECT_FILE_DIR = CMakeFiles\netguard.dir\src
-  TARGET_COMPILE_PDB = CMakeFiles\netguard.dir\
-  TARGET_PDB = netguard.pdb
   TARGET_SUPPORT_DIR = CMakeFiles\netguard.dir
 
 build CMakeFiles/netguard.dir/src/util.c.obj: C_COMPILER__netguard_unscanned_ R$:/netguard/src/util.c || cmake_object_order_depends_target_netguard
@@ -73,8 +69,6 @@ build CMakeFiles/netguard.dir/src/util.c.obj: C_COMPILER__netguard_unscanned_ R$
   INCLUDES = -IC:/WinDivert-2.2.2-A/include
   OBJECT_DIR = CMakeFiles\netguard.dir
   OBJECT_FILE_DIR = CMakeFiles\netguard.dir\src
-  TARGET_COMPILE_PDB = CMakeFiles\netguard.dir\
-  TARGET_PDB = netguard.pdb
   TARGET_SUPPORT_DIR = CMakeFiles\netguard.dir
 
 build CMakeFiles/netguard.dir/src/delayq.c.obj: C_COMPILER__netguard_unscanned_ R$:/netguard/src/delayq.c || cmake_object_order_depends_target_netguard
@@ -84,8 +78,6 @@ build CMakeFiles/netguard.dir/src/delayq.c.obj: C_COMPILER__netguard_unscanned_ 
   INCLUDES = -IC:/WinDivert-2.2.2-A/include
   OBJECT_DIR = CMakeFiles\netguard.dir
   OBJECT_FILE_DIR = CMakeFiles\netguard.dir\src
-  TARGET_COMPILE_PDB = CMakeFiles\netguard.dir\
-  TARGET_PDB = netguard.pdb
   TARGET_SUPPORT_DIR = CMakeFiles\netguard.dir
 
 build CMakeFiles/netguard.dir/src/web.c.obj: C_COMPILER__netguard_unscanned_ R$:/netguard/src/web.c || cmake_object_order_depends_target_netguard
@@ -95,8 +87,6 @@ build CMakeFiles/netguard.dir/src/web.c.obj: C_COMPILER__netguard_unscanned_ R$:
   INCLUDES = -IC:/WinDivert-2.2.2-A/include
   OBJECT_DIR = CMakeFiles\netguard.dir
   OBJECT_FILE_DIR = CMakeFiles\netguard.dir\src
-  TARGET_COMPILE_PDB = CMakeFiles\netguard.dir\
-  TARGET_PDB = netguard.pdb
   TARGET_SUPPORT_DIR = CMakeFiles\netguard.dir
 
 build CMakeFiles/netguard.dir/src/sim.c.obj: C_COMPILER__netguard_unscanned_ R$:/netguard/src/sim.c || cmake_object_order_depends_target_netguard
@@ -106,8 +96,24 @@ build CMakeFiles/netguard.dir/src/sim.c.obj: C_COMPILER__netguard_unscanned_ R$:
   INCLUDES = -IC:/WinDivert-2.2.2-A/include
   OBJECT_DIR = CMakeFiles\netguard.dir
   OBJECT_FILE_DIR = CMakeFiles\netguard.dir\src
-  TARGET_COMPILE_PDB = CMakeFiles\netguard.dir\
-  TARGET_PDB = netguard.pdb
+  TARGET_SUPPORT_DIR = CMakeFiles\netguard.dir
+
+build CMakeFiles/netguard.dir/src/relay.c.obj: C_COMPILER__netguard_unscanned_ R$:/netguard/src/relay.c || cmake_object_order_depends_target_netguard
+  DEFINES = -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0601 -D__USE_MINGW_ANSI_STDIO=1
+  DEP_FILE = CMakeFiles\netguard.dir\src\relay.c.obj.d
+  FLAGS = -std=gnu11 -O2 -Wall -Wextra
+  INCLUDES = -IC:/WinDivert-2.2.2-A/include
+  OBJECT_DIR = CMakeFiles\netguard.dir
+  OBJECT_FILE_DIR = CMakeFiles\netguard.dir\src
+  TARGET_SUPPORT_DIR = CMakeFiles\netguard.dir
+
+build CMakeFiles/netguard.dir/src/nat.c.obj: C_COMPILER__netguard_unscanned_ R$:/netguard/src/nat.c || cmake_object_order_depends_target_netguard
+  DEFINES = -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0601 -D__USE_MINGW_ANSI_STDIO=1
+  DEP_FILE = CMakeFiles\netguard.dir\src\nat.c.obj.d
+  FLAGS = -std=gnu11 -O2 -Wall -Wextra
+  INCLUDES = -IC:/WinDivert-2.2.2-A/include
+  OBJECT_DIR = CMakeFiles\netguard.dir
+  OBJECT_FILE_DIR = CMakeFiles\netguard.dir\src
   TARGET_SUPPORT_DIR = CMakeFiles\netguard.dir
 
 build CMakeFiles/netguard.dir/src/backend_win.c.obj: C_COMPILER__netguard_unscanned_ R$:/netguard/src/backend_win.c || cmake_object_order_depends_target_netguard
@@ -117,8 +123,6 @@ build CMakeFiles/netguard.dir/src/backend_win.c.obj: C_COMPILER__netguard_unscan
   INCLUDES = -IC:/WinDivert-2.2.2-A/include
   OBJECT_DIR = CMakeFiles\netguard.dir
   OBJECT_FILE_DIR = CMakeFiles\netguard.dir\src
-  TARGET_COMPILE_PDB = CMakeFiles\netguard.dir\
-  TARGET_PDB = netguard.pdb
   TARGET_SUPPORT_DIR = CMakeFiles\netguard.dir
 
 build CMakeFiles/netguard.dir/src/winutil.c.obj: C_COMPILER__netguard_unscanned_ R$:/netguard/src/winutil.c || cmake_object_order_depends_target_netguard
@@ -128,8 +132,6 @@ build CMakeFiles/netguard.dir/src/winutil.c.obj: C_COMPILER__netguard_unscanned_
   INCLUDES = -IC:/WinDivert-2.2.2-A/include
   OBJECT_DIR = CMakeFiles\netguard.dir
   OBJECT_FILE_DIR = CMakeFiles\netguard.dir\src
-  TARGET_COMPILE_PDB = CMakeFiles\netguard.dir\
-  TARGET_PDB = netguard.pdb
   TARGET_SUPPORT_DIR = CMakeFiles\netguard.dir
 
 build CMakeFiles/netguard.dir/src/winsvc.c.obj: C_COMPILER__netguard_unscanned_ R$:/netguard/src/winsvc.c || cmake_object_order_depends_target_netguard
@@ -139,8 +141,6 @@ build CMakeFiles/netguard.dir/src/winsvc.c.obj: C_COMPILER__netguard_unscanned_ 
   INCLUDES = -IC:/WinDivert-2.2.2-A/include
   OBJECT_DIR = CMakeFiles\netguard.dir
   OBJECT_FILE_DIR = CMakeFiles\netguard.dir\src
-  TARGET_COMPILE_PDB = CMakeFiles\netguard.dir\
-  TARGET_PDB = netguard.pdb
   TARGET_SUPPORT_DIR = CMakeFiles\netguard.dir
 
 build CMakeFiles/netguard.dir/src/tray_win.c.obj: C_COMPILER__netguard_unscanned_ R$:/netguard/src/tray_win.c || cmake_object_order_depends_target_netguard
@@ -150,8 +150,6 @@ build CMakeFiles/netguard.dir/src/tray_win.c.obj: C_COMPILER__netguard_unscanned
   INCLUDES = -IC:/WinDivert-2.2.2-A/include
   OBJECT_DIR = CMakeFiles\netguard.dir
   OBJECT_FILE_DIR = CMakeFiles\netguard.dir\src
-  TARGET_COMPILE_PDB = CMakeFiles\netguard.dir\
-  TARGET_PDB = netguard.pdb
   TARGET_SUPPORT_DIR = CMakeFiles\netguard.dir
 
 build CMakeFiles/netguard.dir/netguard.rc.obj: RC_COMPILER__netguard_unscanned_ R$:/netguard/build/netguard.rc || cmake_object_order_depends_target_netguard
@@ -160,8 +158,6 @@ build CMakeFiles/netguard.dir/netguard.rc.obj: RC_COMPILER__netguard_unscanned_ 
   INCLUDES = -I C:/WinDivert-2.2.2-A/include
   OBJECT_DIR = CMakeFiles\netguard.dir
   OBJECT_FILE_DIR = CMakeFiles\netguard.dir
-  TARGET_COMPILE_PDB = CMakeFiles\netguard.dir\
-  TARGET_PDB = netguard.pdb
   TARGET_SUPPORT_DIR = CMakeFiles\netguard.dir
 
 
@@ -172,17 +168,16 @@ build CMakeFiles/netguard.dir/netguard.rc.obj: RC_COMPILER__netguard_unscanned_ 
 #############################################
 # Link the executable netguard.exe
 
-build netguard.exe: C_EXECUTABLE_LINKER__netguard_ CMakeFiles/netguard.dir/src/main.c.obj CMakeFiles/netguard.dir/src/engine.c.obj CMakeFiles/netguard.dir/src/util.c.obj CMakeFiles/netguard.dir/src/delayq.c.obj CMakeFiles/netguard.dir/src/web.c.obj CMakeFiles/netguard.dir/src/sim.c.obj CMakeFiles/netguard.dir/src/backend_win.c.obj CMakeFiles/netguard.dir/src/winutil.c.obj CMakeFiles/netguard.dir/src/winsvc.c.obj CMakeFiles/netguard.dir/src/tray_win.c.obj CMakeFiles/netguard.dir/netguard.rc.obj
+build netguard.exe: C_EXECUTABLE_LINKER__netguard_ CMakeFiles/netguard.dir/src/main.c.obj CMakeFiles/netguard.dir/src/engine.c.obj CMakeFiles/netguard.dir/src/util.c.obj CMakeFiles/netguard.dir/src/delayq.c.obj CMakeFiles/netguard.dir/src/web.c.obj CMakeFiles/netguard.dir/src/sim.c.obj CMakeFiles/netguard.dir/src/relay.c.obj CMakeFiles/netguard.dir/src/nat.c.obj CMakeFiles/netguard.dir/src/backend_win.c.obj CMakeFiles/netguard.dir/src/winutil.c.obj CMakeFiles/netguard.dir/src/winsvc.c.obj CMakeFiles/netguard.dir/src/tray_win.c.obj CMakeFiles/netguard.dir/netguard.rc.obj
   LINK_FLAGS = -static -mwindows
   LINK_LIBRARIES = -lws2_32  -lwinmm  -liphlpapi  -lshell32  -luser32  -ladvapi32  -lWinDivert  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32
   LINK_PATH = -LC:/WinDivert-2.2.2-A/x64
   OBJECT_DIR = CMakeFiles\netguard.dir
   POST_BUILD = cd .
   PRE_LINK = cd .
-  TARGET_COMPILE_PDB = CMakeFiles\netguard.dir\
   TARGET_FILE = netguard.exe
   TARGET_IMPLIB = libnetguard.dll.a
-  TARGET_PDB = netguard.pdb
+  TARGET_PDB = netguard.exe.dbg
   TARGET_SUPPORT_DIR = CMakeFiles\netguard.dir
 
 # =============================================================================
@@ -201,8 +196,6 @@ build CMakeFiles/netguardc.dir/src/main.c.obj: C_COMPILER__netguardc_unscanned_ 
   INCLUDES = -IC:/WinDivert-2.2.2-A/include
   OBJECT_DIR = CMakeFiles\netguardc.dir
   OBJECT_FILE_DIR = CMakeFiles\netguardc.dir\src
-  TARGET_COMPILE_PDB = CMakeFiles\netguardc.dir\
-  TARGET_PDB = netguardc.pdb
   TARGET_SUPPORT_DIR = CMakeFiles\netguardc.dir
 
 build CMakeFiles/netguardc.dir/src/engine.c.obj: C_COMPILER__netguardc_unscanned_ R$:/netguard/src/engine.c || cmake_object_order_depends_target_netguardc
@@ -212,8 +205,6 @@ build CMakeFiles/netguardc.dir/src/engine.c.obj: C_COMPILER__netguardc_unscanned
   INCLUDES = -IC:/WinDivert-2.2.2-A/include
   OBJECT_DIR = CMakeFiles\netguardc.dir
   OBJECT_FILE_DIR = CMakeFiles\netguardc.dir\src
-  TARGET_COMPILE_PDB = CMakeFiles\netguardc.dir\
-  TARGET_PDB = netguardc.pdb
   TARGET_SUPPORT_DIR = CMakeFiles\netguardc.dir
 
 build CMakeFiles/netguardc.dir/src/util.c.obj: C_COMPILER__netguardc_unscanned_ R$:/netguard/src/util.c || cmake_object_order_depends_target_netguardc
@@ -223,8 +214,6 @@ build CMakeFiles/netguardc.dir/src/util.c.obj: C_COMPILER__netguardc_unscanned_ 
   INCLUDES = -IC:/WinDivert-2.2.2-A/include
   OBJECT_DIR = CMakeFiles\netguardc.dir
   OBJECT_FILE_DIR = CMakeFiles\netguardc.dir\src
-  TARGET_COMPILE_PDB = CMakeFiles\netguardc.dir\
-  TARGET_PDB = netguardc.pdb
   TARGET_SUPPORT_DIR = CMakeFiles\netguardc.dir
 
 build CMakeFiles/netguardc.dir/src/delayq.c.obj: C_COMPILER__netguardc_unscanned_ R$:/netguard/src/delayq.c || cmake_object_order_depends_target_netguardc
@@ -234,8 +223,6 @@ build CMakeFiles/netguardc.dir/src/delayq.c.obj: C_COMPILER__netguardc_unscanned
   INCLUDES = -IC:/WinDivert-2.2.2-A/include
   OBJECT_DIR = CMakeFiles\netguardc.dir
   OBJECT_FILE_DIR = CMakeFiles\netguardc.dir\src
-  TARGET_COMPILE_PDB = CMakeFiles\netguardc.dir\
-  TARGET_PDB = netguardc.pdb
   TARGET_SUPPORT_DIR = CMakeFiles\netguardc.dir
 
 build CMakeFiles/netguardc.dir/src/web.c.obj: C_COMPILER__netguardc_unscanned_ R$:/netguard/src/web.c || cmake_object_order_depends_target_netguardc
@@ -245,8 +232,6 @@ build CMakeFiles/netguardc.dir/src/web.c.obj: C_COMPILER__netguardc_unscanned_ R
   INCLUDES = -IC:/WinDivert-2.2.2-A/include
   OBJECT_DIR = CMakeFiles\netguardc.dir
   OBJECT_FILE_DIR = CMakeFiles\netguardc.dir\src
-  TARGET_COMPILE_PDB = CMakeFiles\netguardc.dir\
-  TARGET_PDB = netguardc.pdb
   TARGET_SUPPORT_DIR = CMakeFiles\netguardc.dir
 
 build CMakeFiles/netguardc.dir/src/sim.c.obj: C_COMPILER__netguardc_unscanned_ R$:/netguard/src/sim.c || cmake_object_order_depends_target_netguardc
@@ -256,8 +241,24 @@ build CMakeFiles/netguardc.dir/src/sim.c.obj: C_COMPILER__netguardc_unscanned_ R
   INCLUDES = -IC:/WinDivert-2.2.2-A/include
   OBJECT_DIR = CMakeFiles\netguardc.dir
   OBJECT_FILE_DIR = CMakeFiles\netguardc.dir\src
-  TARGET_COMPILE_PDB = CMakeFiles\netguardc.dir\
-  TARGET_PDB = netguardc.pdb
+  TARGET_SUPPORT_DIR = CMakeFiles\netguardc.dir
+
+build CMakeFiles/netguardc.dir/src/relay.c.obj: C_COMPILER__netguardc_unscanned_ R$:/netguard/src/relay.c || cmake_object_order_depends_target_netguardc
+  DEFINES = -DNG_CONSOLE_BUILD=1 -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0601 -D__USE_MINGW_ANSI_STDIO=1
+  DEP_FILE = CMakeFiles\netguardc.dir\src\relay.c.obj.d
+  FLAGS = -std=gnu11 -O2 -Wall -Wextra
+  INCLUDES = -IC:/WinDivert-2.2.2-A/include
+  OBJECT_DIR = CMakeFiles\netguardc.dir
+  OBJECT_FILE_DIR = CMakeFiles\netguardc.dir\src
+  TARGET_SUPPORT_DIR = CMakeFiles\netguardc.dir
+
+build CMakeFiles/netguardc.dir/src/nat.c.obj: C_COMPILER__netguardc_unscanned_ R$:/netguard/src/nat.c || cmake_object_order_depends_target_netguardc
+  DEFINES = -DNG_CONSOLE_BUILD=1 -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0601 -D__USE_MINGW_ANSI_STDIO=1
+  DEP_FILE = CMakeFiles\netguardc.dir\src\nat.c.obj.d
+  FLAGS = -std=gnu11 -O2 -Wall -Wextra
+  INCLUDES = -IC:/WinDivert-2.2.2-A/include
+  OBJECT_DIR = CMakeFiles\netguardc.dir
+  OBJECT_FILE_DIR = CMakeFiles\netguardc.dir\src
   TARGET_SUPPORT_DIR = CMakeFiles\netguardc.dir
 
 build CMakeFiles/netguardc.dir/src/backend_win.c.obj: C_COMPILER__netguardc_unscanned_ R$:/netguard/src/backend_win.c || cmake_object_order_depends_target_netguardc
@@ -267,8 +268,6 @@ build CMakeFiles/netguardc.dir/src/backend_win.c.obj: C_COMPILER__netguardc_unsc
   INCLUDES = -IC:/WinDivert-2.2.2-A/include
   OBJECT_DIR = CMakeFiles\netguardc.dir
   OBJECT_FILE_DIR = CMakeFiles\netguardc.dir\src
-  TARGET_COMPILE_PDB = CMakeFiles\netguardc.dir\
-  TARGET_PDB = netguardc.pdb
   TARGET_SUPPORT_DIR = CMakeFiles\netguardc.dir
 
 build CMakeFiles/netguardc.dir/src/winutil.c.obj: C_COMPILER__netguardc_unscanned_ R$:/netguard/src/winutil.c || cmake_object_order_depends_target_netguardc
@@ -278,8 +277,6 @@ build CMakeFiles/netguardc.dir/src/winutil.c.obj: C_COMPILER__netguardc_unscanne
   INCLUDES = -IC:/WinDivert-2.2.2-A/include
   OBJECT_DIR = CMakeFiles\netguardc.dir
   OBJECT_FILE_DIR = CMakeFiles\netguardc.dir\src
-  TARGET_COMPILE_PDB = CMakeFiles\netguardc.dir\
-  TARGET_PDB = netguardc.pdb
   TARGET_SUPPORT_DIR = CMakeFiles\netguardc.dir
 
 build CMakeFiles/netguardc.dir/src/winsvc.c.obj: C_COMPILER__netguardc_unscanned_ R$:/netguard/src/winsvc.c || cmake_object_order_depends_target_netguardc
@@ -289,8 +286,6 @@ build CMakeFiles/netguardc.dir/src/winsvc.c.obj: C_COMPILER__netguardc_unscanned
   INCLUDES = -IC:/WinDivert-2.2.2-A/include
   OBJECT_DIR = CMakeFiles\netguardc.dir
   OBJECT_FILE_DIR = CMakeFiles\netguardc.dir\src
-  TARGET_COMPILE_PDB = CMakeFiles\netguardc.dir\
-  TARGET_PDB = netguardc.pdb
   TARGET_SUPPORT_DIR = CMakeFiles\netguardc.dir
 
 build CMakeFiles/netguardc.dir/src/tray_win.c.obj: C_COMPILER__netguardc_unscanned_ R$:/netguard/src/tray_win.c || cmake_object_order_depends_target_netguardc
@@ -300,8 +295,6 @@ build CMakeFiles/netguardc.dir/src/tray_win.c.obj: C_COMPILER__netguardc_unscann
   INCLUDES = -IC:/WinDivert-2.2.2-A/include
   OBJECT_DIR = CMakeFiles\netguardc.dir
   OBJECT_FILE_DIR = CMakeFiles\netguardc.dir\src
-  TARGET_COMPILE_PDB = CMakeFiles\netguardc.dir\
-  TARGET_PDB = netguardc.pdb
   TARGET_SUPPORT_DIR = CMakeFiles\netguardc.dir
 
 build CMakeFiles/netguardc.dir/netguard.rc.obj: RC_COMPILER__netguardc_unscanned_ R$:/netguard/build/netguard.rc || cmake_object_order_depends_target_netguardc
@@ -310,8 +303,6 @@ build CMakeFiles/netguardc.dir/netguard.rc.obj: RC_COMPILER__netguardc_unscanned
   INCLUDES = -I C:/WinDivert-2.2.2-A/include
   OBJECT_DIR = CMakeFiles\netguardc.dir
   OBJECT_FILE_DIR = CMakeFiles\netguardc.dir
-  TARGET_COMPILE_PDB = CMakeFiles\netguardc.dir\
-  TARGET_PDB = netguardc.pdb
   TARGET_SUPPORT_DIR = CMakeFiles\netguardc.dir
 
 
@@ -322,17 +313,16 @@ build CMakeFiles/netguardc.dir/netguard.rc.obj: RC_COMPILER__netguardc_unscanned
 #############################################
 # Link the executable netguardc.exe
 
-build netguardc.exe: C_EXECUTABLE_LINKER__netguardc_ CMakeFiles/netguardc.dir/src/main.c.obj CMakeFiles/netguardc.dir/src/engine.c.obj CMakeFiles/netguardc.dir/src/util.c.obj CMakeFiles/netguardc.dir/src/delayq.c.obj CMakeFiles/netguardc.dir/src/web.c.obj CMakeFiles/netguardc.dir/src/sim.c.obj CMakeFiles/netguardc.dir/src/backend_win.c.obj CMakeFiles/netguardc.dir/src/winutil.c.obj CMakeFiles/netguardc.dir/src/winsvc.c.obj CMakeFiles/netguardc.dir/src/tray_win.c.obj CMakeFiles/netguardc.dir/netguard.rc.obj
+build netguardc.exe: C_EXECUTABLE_LINKER__netguardc_ CMakeFiles/netguardc.dir/src/main.c.obj CMakeFiles/netguardc.dir/src/engine.c.obj CMakeFiles/netguardc.dir/src/util.c.obj CMakeFiles/netguardc.dir/src/delayq.c.obj CMakeFiles/netguardc.dir/src/web.c.obj CMakeFiles/netguardc.dir/src/sim.c.obj CMakeFiles/netguardc.dir/src/relay.c.obj CMakeFiles/netguardc.dir/src/nat.c.obj CMakeFiles/netguardc.dir/src/backend_win.c.obj CMakeFiles/netguardc.dir/src/winutil.c.obj CMakeFiles/netguardc.dir/src/winsvc.c.obj CMakeFiles/netguardc.dir/src/tray_win.c.obj CMakeFiles/netguardc.dir/netguard.rc.obj
   LINK_FLAGS = -static
   LINK_LIBRARIES = -lws2_32  -lwinmm  -liphlpapi  -lshell32  -luser32  -ladvapi32  -lWinDivert  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32
   LINK_PATH = -LC:/WinDivert-2.2.2-A/x64
   OBJECT_DIR = CMakeFiles\netguardc.dir
   POST_BUILD = cd .
   PRE_LINK = cd .
-  TARGET_COMPILE_PDB = CMakeFiles\netguardc.dir\
   TARGET_FILE = netguardc.exe
   TARGET_IMPLIB = libnetguardc.dll.a
-  TARGET_PDB = netguardc.pdb
+  TARGET_PDB = netguardc.exe.dbg
   TARGET_SUPPORT_DIR = CMakeFiles\netguardc.dir
 
 
@@ -382,14 +372,14 @@ build all: phony netguard.exe netguardc.exe
 #############################################
 # Re-run CMake if any of its inputs changed.
 
-build build.ninja R$:/netguard/build/cmake_install.cmake: RERUN_CMAKE | C$:/msys64/ucrt64/share/cmake/Modules/CMakeCCompiler.cmake.in C$:/msys64/ucrt64/share/cmake/Modules/CMakeCCompilerABI.c C$:/msys64/ucrt64/share/cmake/Modules/CMakeCInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeCommonLanguageInclude.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeCompilerIdDetection.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeDetermineCCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeDetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeDetermineCompilerABI.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeDetermineCompilerId.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeDetermineCompilerSupport.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeDetermineRCCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeDetermineSystem.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeFindBinUtils.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeGenericSystem.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeInitializeConfigs.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeLanguageInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeNinjaFindMake.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeParseImplicitIncludeInfo.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeParseImplicitLinkInfo.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeParseLibraryArchitecture.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeRCCompiler.cmake.in C$:/msys64/ucrt64/share/cmake/Modules/CMakeRCInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeSystem.cmake.in C$:/msys64/ucrt64/share/cmake/Modules/CMakeSystemSpecificInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeSystemSpecificInitialize.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeTestCCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeTestCompilerCommon.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeTestRCCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/ADSP-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/ARMCC-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/ARMClang-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/AppleClang-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Borland-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Bruce-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/CMakeCommonCompilerMacros.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Clang-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Clang-DetermineCompilerInternal.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Compaq-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Cray-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/CrayClang-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Diab-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Embarcadero-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Fujitsu-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/FujitsuClang-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GHS-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU-FindBinUtils.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/HP-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/IAR-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/IBMCPP-C-DetermineVersionInternal.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/IBMClang-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Intel-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/IntelLLVM-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/LCC-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/MSVC-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/NVHPC-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/NVIDIA-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/OpenWatcom-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/OrangeC-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/PGI-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/PathScale-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/PellesC-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Renesas-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/SCO-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/SDCC-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/SunPro-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/TI-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/TIClang-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Tasking-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/TinyCC-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/VisualAge-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Watcom-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/XL-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/XLClang-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/zOS-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeCLinkerInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeCommonLinkerInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeDetermineLinkerId.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeInspectCLinker.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/FeatureTesting.cmake C$:/msys64/ucrt64/share/cmake/Modules/Linker/GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Linker/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/Windows-GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/Windows-GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-C-ABI.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-Initialize.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-windres.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/WindowsPaths.cmake CMakeCache.txt CMakeFiles/4.4.3/CMakeCCompiler.cmake CMakeFiles/4.4.3/CMakeRCCompiler.cmake CMakeFiles/4.4.3/CMakeSystem.cmake R$:/netguard/CMakeLists.txt R$:/netguard/res/netguard.rc.in
+build build.ninja R$:/netguard/build/cmake_install.cmake: RERUN_CMAKE | C$:/msys64/ucrt64/share/cmake/Modules/CMakeCInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeCommonLanguageInclude.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeGenericSystem.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeInitializeConfigs.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeLanguageInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeRCInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeSystemSpecificInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeSystemSpecificInitialize.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/CMakeCommonCompilerMacros.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeCLinkerInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeCommonLinkerInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/Linker/GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Linker/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/Windows-GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/Windows-GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-C-ABI.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-Initialize.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-windres.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/WindowsPaths.cmake CMakeCache.txt CMakeFiles/4.4.3/CMakeCCompiler.cmake CMakeFiles/4.4.3/CMakeRCCompiler.cmake CMakeFiles/4.4.3/CMakeSystem.cmake R$:/netguard/CMakeLists.txt R$:/netguard/res/netguard.rc.in
   pool = console
 
 
 #############################################
 # A missing CMake input file is not an error.
 
-build C$:/msys64/ucrt64/share/cmake/Modules/CMakeCCompiler.cmake.in C$:/msys64/ucrt64/share/cmake/Modules/CMakeCCompilerABI.c C$:/msys64/ucrt64/share/cmake/Modules/CMakeCInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeCommonLanguageInclude.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeCompilerIdDetection.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeDetermineCCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeDetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeDetermineCompilerABI.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeDetermineCompilerId.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeDetermineCompilerSupport.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeDetermineRCCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeDetermineSystem.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeFindBinUtils.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeGenericSystem.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeInitializeConfigs.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeLanguageInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeNinjaFindMake.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeParseImplicitIncludeInfo.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeParseImplicitLinkInfo.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeParseLibraryArchitecture.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeRCCompiler.cmake.in C$:/msys64/ucrt64/share/cmake/Modules/CMakeRCInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeSystem.cmake.in C$:/msys64/ucrt64/share/cmake/Modules/CMakeSystemSpecificInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeSystemSpecificInitialize.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeTestCCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeTestCompilerCommon.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeTestRCCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/ADSP-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/ARMCC-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/ARMClang-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/AppleClang-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Borland-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Bruce-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/CMakeCommonCompilerMacros.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Clang-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Clang-DetermineCompilerInternal.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Compaq-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Cray-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/CrayClang-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Diab-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Embarcadero-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Fujitsu-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/FujitsuClang-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GHS-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU-FindBinUtils.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/HP-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/IAR-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/IBMCPP-C-DetermineVersionInternal.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/IBMClang-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Intel-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/IntelLLVM-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/LCC-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/MSVC-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/NVHPC-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/NVIDIA-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/OpenWatcom-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/OrangeC-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/PGI-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/PathScale-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/PellesC-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Renesas-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/SCO-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/SDCC-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/SunPro-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/TI-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/TIClang-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Tasking-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/TinyCC-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/VisualAge-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/Watcom-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/XL-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/XLClang-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/zOS-C-DetermineCompiler.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeCLinkerInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeCommonLinkerInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeDetermineLinkerId.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeInspectCLinker.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/FeatureTesting.cmake C$:/msys64/ucrt64/share/cmake/Modules/Linker/GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Linker/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/Windows-GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/Windows-GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-C-ABI.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-Initialize.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-windres.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/WindowsPaths.cmake CMakeCache.txt CMakeFiles/4.4.3/CMakeCCompiler.cmake CMakeFiles/4.4.3/CMakeRCCompiler.cmake CMakeFiles/4.4.3/CMakeSystem.cmake R$:/netguard/CMakeLists.txt R$:/netguard/res/netguard.rc.in: phony
+build C$:/msys64/ucrt64/share/cmake/Modules/CMakeCInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeCommonLanguageInclude.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeGenericSystem.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeInitializeConfigs.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeLanguageInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeRCInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeSystemSpecificInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeSystemSpecificInitialize.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/CMakeCommonCompilerMacros.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeCLinkerInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeCommonLinkerInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/Linker/GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Linker/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/Windows-GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/Windows-GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-C-ABI.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-Initialize.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-windres.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/WindowsPaths.cmake CMakeCache.txt CMakeFiles/4.4.3/CMakeCCompiler.cmake CMakeFiles/4.4.3/CMakeRCCompiler.cmake CMakeFiles/4.4.3/CMakeSystem.cmake R$:/netguard/CMakeLists.txt R$:/netguard/res/netguard.rc.in: phony
 
 
 #############################################

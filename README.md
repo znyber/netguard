@@ -42,6 +42,7 @@ Linux: `cmake -B build && cmake --build build` (needs libnetfilter-queue-dev), r
 | Overview | live table + graph per rule (click a row), built-in whitelist listed below the rules |
 | Applications | every program that sent traffic; **Allow / Limit / Block / Reset** per app |
 | Rules | add / edit / reorder / enable / delete, *Quick rules* (LAN, localhost, all traffic) |
+| Proxies | proxy servers (SOCKS5/SOCKS4/HTTP, login, chains), Test button, live counters |
 | Defaults | the built-in default whitelist with live traffic and an on/off tick per item |
 | Config | the raw rules file; saving validates first, nothing changes on error |
 Header: **Unlisted apps: Allow / Block**, **Pause / Resume**, Filtering on/off and the capture mode.
@@ -59,6 +60,25 @@ Checked **before** every rule and before *Unlisted apps: Block*, matched by prot
 services inside `svchost.exe`, so they cannot be told apart by program): DHCP (udp 67-68), DHCPv6 (546-547), DNS (53),
 ICMP, ICMPv6 (IPv6 needs it), Windows Time (udp 123), PPP/VPN tunnels (GRE, ESP, tcp 1723, udp 500/1701/4500).
 PPPoE negotiation itself runs below IP and is never filtered. Untick items in the Defaults tab.
+
+## Proxies (Proxifier-style routing)
+Route selected applications' TCP connections through a **SOCKS5, SOCKS4/4a or HTTP CONNECT** proxy, with optional
+user/password and **chains** (`via=a,b`). Set up in the GUI: *Proxies* tab (add / test / delete), then press **Proxy** next to an
+app in *Applications*, or create a rule with action *Route via proxy* (any app / IP / domain / port selection works).
+```
+proxy name=corp type=socks5 host=10.0.0.5 port=1080 user=bob pass=secret
+rule  name=chrome-px action=proxy via=corp app=chrome.exe udp=block
+```
+How it works (Windows): the first packet (SYN) of a matching connection is rewritten so it arrives at a small relay inside the
+NetGuard service; the relay opens the real connection through your proxy and pumps the bytes. The app notices nothing.
+* **TCP over IPv4** is routed. **UDP and DNS go direct** (set `udp=block` on the rule to stop UDP such as QUIC leaking; the
+  app falls back to TCP). **IPv6** connections of a proxied app are dropped so the app falls back to IPv4.
+* Existing connections (started before the rule) keep going direct; new ones are proxied.
+* Destinations are IP addresses (no hostnames), so name resolution happens on this PC.
+* Passwords are stored in plain text in `netguard.conf` (the GUI and API never show them again); use a dedicated proxy account.
+* The installer adds a Windows Firewall rule so the relay can accept the redirected connections (it closes anything else).
+* Don't route the same app through NetGuard **and** another redirector (e.g. Proxifier) at the same time.
+* Linux backend: proxy rules are ignored (connections go direct, with a warning).
 
 ## Rule semantics
 * **First matching rule wins.** No match -> default policy (allow, or block when *Unlisted apps: Block*).
@@ -89,6 +109,7 @@ PPPoE negotiation itself runs below IP and is never filtered. Untick items in th
 * All services inside `svchost.exe` share one app entry.
 * The GUI/API is reachable by any process on this PC (127.0.0.1 only; web pages on other sites are blocked by
   Host/Origin/header checks). Don't use it on a shared multi-user machine without adding a token.
+* Proxy routing is new and its Windows packet path has not been run on a real PC yet.
 * Wildcard domains (`*.example.com`) need DNS sniffing - not implemented.
 * Protection starts when the service starts (early at boot), not before.
 

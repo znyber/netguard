@@ -164,10 +164,19 @@ if ($tagExists) {
 # ---------------------------------------------------------------------------
 Write-Step "Creating GitHub Release"
 
-$ReleaseBody = @{
+$ReleaseNotes = @"
+## NetGuard $TagName
+
+### Downloads
+- **Installer (Windows x64)** — $($InstallerExe.Name)
+- **Portable (Windows x64)** — netguard-$TagName-portable-win-x64.zip
+- **Source code** — netguard-$TagName-source.tar.gz
+"@
+
+$ReleaseBody = [ordered]@{
     tag_name         = $TagName
     name             = "NetGuard $TagName"
-    body             = "## NetGuard $TagName`n`n### Downloads`n- **Installer (Windows x64)** — `$($InstallerExe.Name)``n- **Portable (Windows x64)** — `netguard-$TagName-portable-win-x64.zip``n- **Source code** — `netguard-$TagName-source.tar.gz`"
+    body             = $ReleaseNotes
     draft            = [bool]$Draft
     prerelease       = [bool]$Prerelease
     target_commitish = "main"
@@ -177,12 +186,16 @@ try {
     $Release = Invoke-RestMethod -Uri "$ApiBase/releases" -Method POST `
         -Headers $Headers -Body $ReleaseBody -ContentType "application/json"
 } catch {
-    $errBody = $_.ErrorDetails.Message | ConvertFrom-Json -ErrorAction SilentlyContinue
-    if ($errBody.errors -and ($errBody.errors | Where-Object { $_.code -eq "already_exists" })) {
+    $errBody = $null
+    try { $errBody = $_.ErrorDetails.Message | ConvertFrom-Json } catch {}
+    $alreadyExists = $errBody -and
+                     ($errBody.PSObject.Properties.Name -contains 'errors') -and
+                     ($errBody.errors | Where-Object { $_.code -eq "already_exists" })
+    if ($alreadyExists) {
         Write-Host "    Release $TagName already exists on GitHub. Fetching existing release..." -ForegroundColor Yellow
         $Release = Invoke-RestMethod -Uri "$ApiBase/releases/tags/$TagName" -Method GET -Headers $Headers
     } else {
-        Write-Fail "Failed to create release: $_"
+        Write-Fail "Failed to create release: $($_.Exception.Message) — $($_.ErrorDetails.Message)"
     }
 }
 
