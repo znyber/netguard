@@ -60,7 +60,7 @@ td.wrap{white-space:normal;max-width:520px}
 </header>
 <nav id="nav">
   <button data-tab="overview" class="on">Overview</button><button data-tab="apps">Applications</button>
-  <button data-tab="rules">Rules</button><button data-tab="proxies">Proxies</button><button data-tab="defaults">Defaults</button><button data-tab="config">Config</button>
+  <button data-tab="rules">Rules</button><button data-tab="proxies">Proxies</button><button data-tab="defaults">Defaults</button><button data-tab="updates">Updates</button><button data-tab="config">Config</button>
 </nav>
 <main>
 <div id="banners"></div>
@@ -134,6 +134,12 @@ td.wrap{white-space:normal;max-width:520px}
     <p><button class="primary" id="saveProxy">Save proxy</button> <button id="cancelProxy">Cancel</button></p>
   </div>
   <table id="proxyTable" style="margin-top:10px"></table>
+  <div class="bar" style="margin-top:14px">
+    <label class="sw">Graph: <select id="pxGraphSel"><option value="-1">All proxies (total)</option></select></label>
+    <span class="dim">Click a proxy row or choose one above.</span>
+  </div>
+  <canvas id="pxGraph" width="1100" height="240"></canvas>
+  <div><span class="up">&#9632; upload</span> &nbsp; <span class="dn">&#9632; download</span> <span id="pxGraphLbl" class="dim"></span></div>
   <p class="dim">Good to know: TCP over IPv4 is routed; UDP and DNS go direct unless the rule says "blocked"; IPv6 connections of a proxied app are dropped so the app falls back to IPv4. Passwords are kept in plain text in the rules file on this PC (the GUI never shows them again). While Proxifier handles the same app, don't also route it here.</p>
 </section>
 
@@ -141,6 +147,35 @@ td.wrap{white-space:normal;max-width:520px}
   <p class="dim">Built-in default whitelist: basic Windows connectivity that is <b>always allowed first</b> - before your rules and before "Unlisted apps: Block" - so a rule on <code>svchost.exe</code> or a block-everything setup can't break your connection.
   They are matched by protocol/port (DHCP and DNS run as services inside svchost.exe, so they can't be told apart by program). Untick an item to stop whitelisting it.</p>
   <table id="sysTable"></table>
+</section>
+
+<section id="tab-updates" hidden>
+  <div class="card">
+    <div class="bar">
+      <b>NetGuard <span id="up_cur">-</span></b>
+      <span id="up_state" class="tag t-default">idle</span>
+      <span id="up_last" class="dim"></span>
+    </div>
+    <div class="bar">
+      <label class="sw">Automatic updates:
+        <select id="up_mode">
+          <option value="notify">Notify only (ask before installing)</option>
+          <option value="auto">Automatic (download &amp; install)</option>
+          <option value="off">Off</option>
+        </select>
+      </label>
+      <button class="primary" id="up_check">Check now</button>
+      <button class="primary" id="up_install" hidden>Download &amp; install</button>
+      <a id="up_link" href="https://github.com/znyber/netguard/releases" target="_blank" rel="noopener" style="color:var(--acc)">GitHub Releases</a>
+    </div>
+    <div id="up_prog" class="dim" style="margin-top:8px"></div>
+    <div id="up_err" style="color:var(--bad);margin-top:8px"></div>
+  </div>
+  <div id="up_notes_card" class="card" hidden>
+    <h3 style="margin:0 0 8px 0">Release <span id="up_latest"></span></h3>
+    <div id="up_meta" class="dim" style="margin-bottom:8px"></div>
+    <pre id="up_notes" style="white-space:pre-wrap;margin:0;font-family:Consolas,monospace;font-size:13px"></pre>
+  </div>
 </section>
 
 <section id="tab-config" hidden>
@@ -160,13 +195,13 @@ function fb(b){const u=['B','KB','MB','GB','TB'];let i=0;while(b>=1024&&i<4){b/=
 function ago(s){return s<0?'never':s<2?'now':s<60?s+'s':s<3600?Math.floor(s/60)+'m':Math.floor(s/3600)+'h'}
 function stripComment(l){let q=false;for(let i=0;i<l.length;i++){const c=l[i];if(c==='"')q=!q;else if(c==='#'&&!q&&(i===0||/\s/.test(l[i-1])))return l.slice(0,i)}return l}
 function parseCfg(text){
-  const cfg={g:{default:'allow',filtering:'on',queue_ms:'250'},rules:[],sysOff:[],proxies:[]};
+  const cfg={g:{default:'allow',filtering:'on',queue_ms:'250',update:'notify'},rules:[],sysOff:[],proxies:[]};
   text.split('\n').forEach(raw=>{
     const toks=stripComment(raw).match(/(?:[^\s"]|"[^"]*")+/g); if(!toks)return;
     const kind=toks.shift(), kv={}, multi={app:[],ip:[],domain:[]};
     toks.forEach(t=>{const i=t.indexOf('='); if(i<0)return; const k=t.slice(0,i), v=t.slice(i+1).replace(/"/g,'');
       if(k in multi)multi[k].push(v); else kv[k]=v;});
-    if(kind==='global'){ if(kv.default)cfg.g.default=kv.default; if(kv.filtering)cfg.g.filtering=kv.filtering; if(kv.queue_ms)cfg.g.queue_ms=kv.queue_ms; }
+    if(kind==='global'){ if(kv.default)cfg.g.default=kv.default; if(kv.filtering)cfg.g.filtering=kv.filtering; if(kv.queue_ms)cfg.g.queue_ms=kv.queue_ms; if(kv.update)cfg.g.update=kv.update; }
     else if(kind==='system'){ if(kv.name&&kv.enabled==='no')cfg.sysOff.push(kv.name); }
     else if(kind==='proxy') cfg.proxies.push({name:kv.name||'',type:kv.type||'socks5',host:kv.host||'',port:kv.port||'',user:kv.user||'',pass:kv.pass||''});
     else if(kind==='rule') cfg.rules.push({name:kv.name||'',action:kv.action||'allow',enabled:kv.enabled!=='no',
@@ -177,7 +212,7 @@ function parseCfg(text){
 function q(v){return /[\s"#]/.test(v)?'"'+v+'"':v}
 function serialize(cfg){
   let o='# NetGuard rules - first match wins. Managed by the GUI; hand edits are fine (comments are not kept).\n';
-  o+=`global default=${cfg.g.default} filtering=${cfg.g.filtering} queue_ms=${cfg.g.queue_ms}\n`;
+  o+=`global default=${cfg.g.default} filtering=${cfg.g.filtering} queue_ms=${cfg.g.queue_ms} update=${cfg.g.update||'notify'}\n`;
   cfg.sysOff.forEach(n=>o+=`system name=${n} enabled=no\n`);
   o+='\n';
   cfg.proxies.forEach(p=>{let l=`proxy name=${p.name} type=${p.type} host=${q(p.host)} port=${p.port}`; if(p.user)l+=' user='+q(p.user); if(p.pass)l+=' pass='+q(p.pass); o+=l+'\n';});
@@ -242,7 +277,7 @@ function filterRuleRows(rules,f){
 /*PURE-END*/
 
 const $=id=>document.getElementById(id);
-const S={cfg:null,apps:[],sys:[],stats:null,sel:0,tab:'overview',edit:-2,busy:false,view:[]};
+const S={cfg:null,apps:[],sys:[],stats:null,sel:0,pxSel:-1,tab:'overview',edit:-2,busy:false,view:[],upd:null};
 const VKEY='netguard.view.v1';
 function defView(){return {apps:{q:'',chip:'all',hideWin:false,k:'act',d:-1},rules:{q:'',act:''},ov:{q:'',k:'i',d:1}}}
 function loadView(){const d=defView();try{const s=JSON.parse(localStorage.getItem(VKEY)||'{}');for(const k in d)Object.assign(d[k],s[k]||{})}catch(e){}return d}
@@ -270,9 +305,11 @@ function renderBanners(){
   if(S.cfg&&S.cfg.rules.some(r=>r.enabled&&r.action==='proxy')&&!st.relay_port) h+='<div class="banner">Proxy rules exist, but the proxy relay is not running here (it needs the Windows service). Those connections go direct.</div>';
   if(st.paused) h+='<div class="banner">Filtering is PAUSED: all traffic passes untouched at full speed. Press Resume to enforce your rules again.</div>';
   else if(!st.filtering) h+='<div class="banner">Filtering is OFF: all traffic passes untouched.</div>';
+  if(st.update) h+='<div class="banner" style="background:#14283d;border-color:var(--acc);color:var(--txt)">Update available: <b>'+esc(st.update)+'</b> (current '+esc(st.version||'')+'). <a href="#" id="toUpdates" style="color:var(--acc)">Open Updates tab</a></div>';
   $('banners').innerHTML=h;
+  const tu=$('toUpdates'); if(tu)tu.onclick=e=>{e.preventDefault();showTab('updates')};
   $('pauseBtn').textContent=st.paused?'Resume':'Pause';
-  $('chip').textContent='default: '+st.default+' | '+(st.enforcing?'ENFORCING (every packet is inspected)':'MONITOR-ONLY (traffic not slowed)')+' | queue '+st.queue_ms+' ms';
+  $('chip').textContent=(st.version?'v'+st.version+' | ':'')+'default: '+st.default+' | '+(st.enforcing?'ENFORCING (every packet is inspected)':'MONITOR-ONLY (traffic not slowed)')+' | queue '+st.queue_ms+' ms';
 }
 
 /* ---------- overview ---------- */
@@ -377,20 +414,74 @@ async function saveRule(){
 function renderProxies(){
   if(!S.cfg)return;
   if(S.tab==='proxies'&&document.activeElement&&document.activeElement.closest('#proxyTable'))return;
-  const st={}; ((S.px&&S.px.proxies)||[]).forEach(p=>st[p.name]=p);
-  let h='<tr><th>Name<th>Type<th>Address<th>Login<th>Used by<th class="r">Connections<th class="r">Failed<th class="r">Sent<th class="r">Received<th></tr>';
+  const st={}, idxMap={}; ((S.px&&S.px.proxies)||[]).forEach((p,i)=>{st[p.name]=p;idxMap[p.name]=i});
+  let h='<tr><th>Name<th>Type<th>Address<th>Login<th>Used by<th class="r">Active<th class="r">Up<th class="r">Down<th class="r">Conns<th class="r">Failed<th class="r">Sent<th class="r">Received<th></tr>';
   S.cfg.proxies.forEach((p,i)=>{
-    const c=st[p.name]||{conns:0,fails:0,up_bytes:0,down_bytes:0}, users=proxyUsers(S.cfg,p.name);
-    h+=`<tr data-i="${i}"><td><b>${esc(p.name)}</b><td>${esc(p.type)}<td>${esc(p.host)}:${esc(p.port)}
+    const c=st[p.name]||{active:0,up_bps:0,down_bps:0,conns:0,fails:0,up_bytes:0,down_bytes:0}, users=proxyUsers(S.cfg,p.name);
+    const hi=p.name in idxMap?idxMap[p.name]:-1;
+    h+=`<tr class="row-click ${S.pxSel===hi?'sel':''}" data-i="${i}" data-hi="${hi}"><td><b>${esc(p.name)}</b><td>${esc(p.type)}<td>${esc(p.host)}:${esc(p.port)}
       <td>${p.user?esc(p.user)+(p.pass?' + password':''):'<span class="dim">none</span>'}<td class="dim">${esc(users.join(', ')||'-')}
+      <td class="r">${c.active||0}<td class="r">${fmt(c.up_bps||0)}<td class="r">${fmt(c.down_bps||0)}
       <td class="r">${c.conns}<td class="r">${c.fails}<td class="r">${fb(c.up_bytes)}<td class="r">${fb(c.down_bytes)}
       <td><button data-p="test">Test</button> <button data-p="edit">Edit</button> <button data-p="del">&#10005;</button></tr>`;
   });
-  if(!S.cfg.proxies.length)h+='<tr><td colspan="10" class="dim">No proxies yet. Press "+ Add proxy".</tr>';
+  if(!S.cfg.proxies.length)h+='<tr><td colspan="13" class="dim">No proxies yet. Press "+ Add proxy".</tr>';
   $('proxyTable').innerHTML=h;
+  const sel=$('pxGraphSel');
+  if(sel){
+    const list=(S.px&&S.px.proxies)||[];
+    if(S.pxSel>=list.length)S.pxSel=-1;
+    let opts='<option value="-1">All proxies (total)</option>';
+    list.forEach((p,i)=>opts+=`<option value="${i}">${esc(p.name)} (${esc(p.type)})</option>`);
+    if(sel.innerHTML!==opts)sel.innerHTML=opts;
+    sel.value=String(S.pxSel);
+  }
   const rp=S.px&&S.px.relay_port;
   $('relayInfo').textContent=rp?'Relay running on port '+rp+'.':'Relay is not running (it starts when a proxy rule exists; Windows service only).';
   $('proxyList').innerHTML=S.cfg.proxies.map(p=>`<option value="${esc(p.name)}">`).join('');
+}
+async function drawProxyGraph(){
+  const c=$('pxGraph'); if(!c)return;
+  const r=await fetch('/api/proxyhistory?i='+S.pxSel);
+  if(!r.ok)return;
+  const d=await r.json();
+  const g=c.getContext('2d'),w=c.width,h=c.height; g.clearRect(0,0,w,h);
+  const mx=Math.max(1,...d.up,...d.down)*1.1;
+  g.strokeStyle='#2c2f36';g.lineWidth=1;for(let i=1;i<4;i++){g.beginPath();g.moveTo(0,h*i/4);g.lineTo(w,h*i/4);g.stroke()}
+  [[d.up,'#ff9f1a'],[d.down,'#4aa3ff']].forEach(([a,col])=>{g.beginPath();g.strokeStyle=col;g.lineWidth=2;
+    a.forEach((v,k)=>{const x=k*w/Math.max(1,a.length-1),y=h-v/mx*h;k?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()});
+  g.fillStyle='#8b909a';g.font='13px sans-serif';g.fillText(fmt(mx),6,16);
+  const list=(S.px&&S.px.proxies)||[];
+  const nm=S.pxSel===-1?'All proxies':(list[S.pxSel]?list[S.pxSel].name:'proxy');
+  $('pxGraphLbl').textContent=' last '+d.up.length+' s - '+nm;
+}
+function renderUpdates(){
+  const u=S.upd; if(!u)return;
+  $('up_cur').textContent='v'+u.version;
+  $('up_state').textContent=u.state;
+  $('up_state').className='tag '+(u.state==='available'?'t-limit':u.state==='uptodate'?'t-allow':u.state==='error'?'t-block':'t-default');
+  $('up_mode').value=(S.cfg&&S.cfg.g.update)||u.mode||'notify';
+  $('up_link').href=u.html_url||'https://github.com/znyber/netguard/releases';
+  $('up_last').textContent=u.last_check?'last checked: '+new Date(u.last_check*1000).toLocaleString():'not checked yet';
+  $('up_install').hidden=!(u.available&&u.asset);
+  $('up_install').disabled=u.state==='downloading'||u.state==='verifying'||u.state==='installing';
+  let prog='';
+  if(u.state==='downloading'){ const pct=u.total_bytes?Math.floor(u.done_bytes*100/u.total_bytes):0; prog='Downloading '+fb(u.done_bytes)+(u.total_bytes?' / '+fb(u.total_bytes)+' ('+pct+'%)':''); }
+  else if(u.state==='verifying') prog='Verifying downloaded installer...';
+  else if(u.state==='installing') prog='Installer launched. NetGuard will restart automatically.';
+  $('up_prog').textContent=prog;
+  $('up_err').textContent=u.error||'';
+  if(u.latest){
+    $('up_notes_card').hidden=false;
+    $('up_latest').textContent=u.latest;
+    let meta=[];
+    if(u.asset)meta.push('Asset: '+u.asset);
+    if(u.total_bytes)meta.push('Size: '+fb(u.total_bytes));
+    meta.push(u.has_checksum?'SHA-256 digest: present':'SHA-256 digest: not published');
+    if(u.sig_checked)meta.push(u.signed?'Authenticode: valid':'Authenticode: unsigned');
+    $('up_meta').textContent=meta.join(' | ');
+    $('up_notes').textContent=u.notes||'(no release notes)';
+  } else $('up_notes_card').hidden=true;
 }
 function openProxyEditor(i){
   S.pedit=i; const p=i>=0?S.cfg.proxies[i]:{name:'',type:'socks5',host:'',port:'',user:'',pass:''};
@@ -433,7 +524,7 @@ function renderDefaults(){
 /* ---------- events ---------- */
 function showTab(t){S.tab=t;
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
-  ['overview','apps','rules','proxies','defaults','config'].forEach(n=>$('tab-'+n).hidden=n!==t); if(t==='config')loadCfg(); poll();}
+  ['overview','apps','rules','proxies','defaults','updates','config'].forEach(n=>$('tab-'+n).hidden=n!==t); if(t==='config')loadCfg(); poll();}
 $('nav').addEventListener('click',e=>{const t=e.target.dataset.tab;if(t)showTab(t)});
 $('toDefaults').onclick=e=>{e.preventDefault();showTab('defaults')};
 $('toDefaults2').onclick=e=>{e.preventDefault();showTab('defaults')};
@@ -482,12 +573,23 @@ $('newProxy').onclick=()=>openProxyEditor(-1);
 $('cancelProxy').onclick=()=>$('proxyEditor').hidden=true;
 $('saveProxy').onclick=saveProxy;
 $('proxyTable').addEventListener('click',async e=>{
-  const b=e.target.closest('button[data-p]'); if(!b)return; const i=+b.closest('tr').dataset.i, p=S.cfg.proxies[i], a=b.dataset.p;
+  const b=e.target.closest('button[data-p]');
+  if(!b){ const tr=e.target.closest('tr[data-hi]'); if(tr&&+tr.dataset.hi>=-1){S.pxSel=+tr.dataset.hi;renderProxies();drawProxyGraph();} return; }
+  const i=+b.closest('tr').dataset.i, p=S.cfg.proxies[i], a=b.dataset.p;
   if(a==='test')testProxy(p.name,b);
   else if(a==='edit')openProxyEditor(i);
   else if(a==='del'){ const u=proxyUsers(S.cfg,p.name); if(u.length){toast('In use by rule(s): '+u.join(', ')+'. Change those first.',true);return}
     if(!confirm('Delete proxy "'+p.name+'"?'))return; S.cfg.proxies.splice(i,1); await saveModel(); }
 });
+$('pxGraphSel').onchange=e=>{S.pxSel=+e.target.value;renderProxies();drawProxyGraph()};
+$('up_mode').onchange=async e=>{ if(!S.cfg)return; S.cfg.g.update=e.target.value; await saveModel(); poll(); };
+$('up_check').onclick=async()=>{ await fetch('/api/update/check',{method:'POST',headers:{'X-NetGuard':'1'}}); toast('Checking GitHub releases...'); setTimeout(poll,600); };
+$('up_install').onclick=async()=>{
+  if(!confirm('Download and install NetGuard '+((S.upd&&S.upd.latest)||'')+'? The service will restart automatically.'))return;
+  const r=await fetch('/api/update/install',{method:'POST',headers:{'X-NetGuard':'1'}});
+  let j={ok:false,error:'HTTP '+r.status}; try{j=await r.json()}catch(e){}
+  toast(j.ok?'Update download started':('Failed: '+j.error),!j.ok); poll();
+};
 $('cancelRule').onclick=()=>$('editor').hidden=true;
 $('saveRule').onclick=saveRule;
 $('preset').onchange=e=>{const p=PRESETS[e.target.value]; e.target.value=''; if(p)openEditor(-1,p)};
@@ -508,9 +610,11 @@ async function poll(){
     S.stats=await (await fetch('/api/stats')).json(); renderBanners();
     if(S.tab==='overview'||S.tab==='defaults'){ S.sys=(await (await fetch('/api/system')).json()).items; renderDefaults(); }
     if(S.tab==='overview'){renderOverview();await drawGraph()}
-    if(S.tab==='proxies'){ S.px=await (await fetch('/api/proxies')).json(); renderProxies(); }
+    if(S.tab==='proxies'){ S.px=await (await fetch('/api/proxies')).json(); renderProxies(); await drawProxyGraph(); }
+    if(S.tab==='updates'){ S.upd=await (await fetch('/api/update')).json(); renderUpdates(); }
     if(S.tab==='apps'||S.tab==='rules'){S.apps=(await (await fetch('/api/apps')).json()).apps; if(S.tab==='apps')renderApps()}
   }catch(e){} S.busy=false;
 }
+if(location.hash==='#updates')showTab('updates');
 syncControls(); loadCfg().then(poll); setInterval(poll,1500);
 </script></body></html>

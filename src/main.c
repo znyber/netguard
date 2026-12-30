@@ -13,6 +13,7 @@
 #include "delayq.h"
 #include "backend.h"
 #include "web.h"
+#include "update.h"
 #include "default_conf.h"
 #include <signal.h>
 #ifdef _WIN32
@@ -65,9 +66,13 @@ static void ensure_config(const char *path) {
 static int run_core(void *arg) {
     run_t *r = arg;
     ensure_config(r->cfg);
+    update_init(r->datadir);
+    engine_set_update_change_cb(update_set_mode);
     if (engine_load(r->cfg)) return 1;
+    update_set_mode(engine_update_mode());
     if (delayq_start(r->simulate ? sim_release : backend_release)) { ng_log(NG_LOG_ERROR, "delay queue failed"); return 1; }
     engine_start_workers();
+    if (!r->simulate) update_start_worker();
     int port = web_start(r->port);
     if (port < 0) ng_log(NG_LOG_WARN, "GUI not started (ports %d-%d busy?)", r->port, r->port + 9);
     else {

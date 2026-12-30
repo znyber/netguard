@@ -50,7 +50,8 @@ void engine_json_stats(sb_t *o);
 int  engine_json_history(int idx, sb_t *o);  /* 0 ok, -1 bad index */
 void engine_json_apps(sb_t *o);
 void engine_json_system(sb_t *o);
-void engine_json_proxies(sb_t *o);          /* proxy table with counters; passwords are never included */           /* built-in default whitelist items + live traffic */
+void engine_json_proxies(sb_t *o);          /* proxy table with live rates, active conns, counters; passwords hidden */
+int  engine_json_proxy_history(int idx, sb_t *o);  /* idx == -1 -> sum of all proxies; 0 ok, -1 bad index */
 
 /* ---- per-application support (backend side) ---- */
 int  engine_app_id(const char *path_utf8);   /* interns an executable path, returns id >= 1 */
@@ -68,6 +69,9 @@ int  engine_is_paused(void);
 int  engine_proxy_chain(int rule, ng_chain_t *out);                /* chain used by a proxy rule; 0 ok */
 int  engine_proxy_by_name(const char *name, ng_chain_t *out);       /* single proxy as a 1-hop chain; 0 ok */
 void engine_proxy_account(int proxy_id, uint64_t up, uint64_t down, int ok);
+void engine_proxy_live(int proxy_id, int active_delta, uint64_t up_delta, uint64_t down_delta);
+const char *engine_update_mode(void);
+void engine_set_update_change_cb(void (*cb)(const char *mode));
 int  engine_has_proxy_rules(void);                                  /* any enabled action=proxy rule? */
 void engine_set_relay_port(int port);                               /* 0 = relay not running */
 int  engine_get_config(sb_t *o);

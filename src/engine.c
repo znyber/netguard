@@ -55,11 +55,13 @@ typedef struct {                          /* one executable that produced traffi
 
 typedef struct {
     char name[32]; int type; char host[128]; uint16_t port; char user[64], pass[64];
-    uint64_t bytes[2]; uint32_t conns, fails;
+    uint64_t bytes[2], last_bytes[2], rate[2], hist[2][HIST];
+    uint32_t conns, fails, active;
 } proxy_t;
 
 typedef struct {
     uint64_t qns; int def_block, filtering; int sys_en[16];
+    char update_mode[16];
     proxy_t px[MAX_PROXIES]; int npx;                 /* parsed proxies */
     proxy_t old[MAX_PROXIES]; int nold;               /* current ones: source of passwords shown as ******** */
 } glob_t;
@@ -103,6 +105,8 @@ static uint32_t rules_gen = 1;
 static uint64_t max_queue_ns = 250ull * 1000000ull;
 static int      default_block, filtering = 1, app_support, self_app, loopback_active, capture_enforcing = 1;
 static volatile int paused;
+static char     update_mode[16] = "notify";
+static void   (*update_change_cb)(const char *mode);
 static uint16_t exempt_port;
 static int      hist_n, hist_pos;
 static char     cfg_path[260];
@@ -270,6 +274,8 @@ static int parse_config(const char *path, rule_t *out, int *nout, glob_t *g) {
                 else if (!strcmp(tok, "default=block"))   g->def_block = 1;
                 else if (!strcmp(tok, "filtering=on"))    g->filtering = 1;
                 else if (!strcmp(tok, "filtering=off"))   g->filtering = 0;
+                else if (!strcmp(tok, "update=notify") || !strcmp(tok, "update=auto") || !strcmp(tok, "update=off"))
+                    snprintf(g->update_mode, sizeof g->update_mode, "%s", tok + 7);
                 else ERR("unknown global option '%s'", tok);
             }
             goto nextline;
@@ -435,6 +441,7 @@ static int apply_file(const char *path) {
     if (!gp) { free(tmp); snprintf(perr, sizeof perr, "out of memory"); return -1; }
     #define g (*gp)
     g.qns = max_queue_ns; g.def_block = default_block; g.filtering = filtering;
+    snprintf(g.update_mode, sizeof g.update_mode, "%s", update_mode[0] ? update_mode : "notify");
     for (int i = 0; i < 16; i++) g.sys_en[i] = 1;          /* absent from the file = enabled */
     ng_mutex_lock(&lk); memcpy(g.old, proxies, sizeof g.old); g.nold = nproxies; ng_mutex_unlock(&lk);
     int n = 0;
@@ -448,18 +455,24 @@ static int apply_file(const char *path) {
             }
     memset(rules, 0, MAX_RULES * sizeof *rules);
     memcpy(rules, tmp, (size_t)n * sizeof *rules);
-    for (int i = 0; i < g.npx; i++)                        /* keep proxy counters across reloads */
+    for (int i = 0; i < g.npx; i++)                        /* keep proxy counters & history across reloads */
         for (int j = 0; j < nproxies; j++)
             if (!strcmp(g.px[i].name, proxies[j].name)) {
                 memcpy(g.px[i].bytes, proxies[j].bytes, sizeof g.px[i].bytes);
+                memcpy(g.px[i].last_bytes, proxies[j].last_bytes, sizeof g.px[i].last_bytes);
+                memcpy(g.px[i].rate, proxies[j].rate, sizeof g.px[i].rate);
+                memcpy(g.px[i].hist, proxies[j].hist, sizeof g.px[i].hist);
                 g.px[i].conns = proxies[j].conns; g.px[i].fails = proxies[j].fails;
+                g.px[i].active = proxies[j].active;
             }
     memset(proxies, 0, sizeof proxies); memcpy(proxies, g.px, (size_t)g.npx * sizeof g.px[0]); nproxies = g.npx;
     nrules = n; max_queue_ns = g.qns; default_block = g.def_block; filtering = g.filtering;
+    snprintf(update_mode, sizeof update_mode, "%s", g.update_mode[0] ? g.update_mode : "notify");
     for (int i = 0; i < NSYS; i++) sysr[i].enabled = g.sys_en[i];
     rules_gen++;
     memset(&ctr[2], 0, MAX_RULES * sizeof *ctr);
     ng_mutex_unlock(&lk);
+    if (update_change_cb) update_change_cb(update_mode);
     free(tmp); free(gp);
     #undef g
     resolve_now = 1;
@@ -524,6 +537,23 @@ void engine_proxy_account(int id, uint64_t up, uint64_t down, int ok) {
     ng_mutex_unlock(&lk);
 }
 
+void engine_proxy_live(int id, int active_delta, uint64_t up_delta, uint64_t down_delta) {
+    ng_mutex_lock(&lk);
+    if (id >= 0 && id < nproxies) {
+        if (active_delta > 0) proxies[id].active += (uint32_t)active_delta;
+        else if (active_delta < 0) {
+            uint32_t d = (uint32_t)(-active_delta);
+            proxies[id].active = proxies[id].active >= d ? proxies[id].active - d : 0;
+        }
+        proxies[id].bytes[NG_OUT] += up_delta;
+        proxies[id].bytes[NG_IN]  += down_delta;
+    }
+    ng_mutex_unlock(&lk);
+}
+
+const char *engine_update_mode(void) { return update_mode; }
+void engine_set_update_change_cb(void (*cb)(const char *mode)) { update_change_cb = cb; }
+
 int engine_has_proxy_rules(void) {
     int w = 0;
     if (!rules) return 0;
@@ -544,8 +574,9 @@ void engine_json_proxies(sb_t *o) {
         sb_printf(o, "%s{\"name\":\"%s\",\"type\":\"%s\",\"host\":", i ? "," : "", x->name, tn[x->type]);
         json_str(o, x->host);
         sb_printf(o, ",\"port\":%u,\"user\":", (unsigned)x->port); json_str(o, x->user);
-        sb_printf(o, ",\"has_pass\":%s,\"conns\":%u,\"fails\":%u,\"up_bytes\":%llu,\"down_bytes\":%llu}",
-                  x->pass[0] ? "true" : "false", x->conns, x->fails,
+        sb_printf(o, ",\"has_pass\":%s,\"active\":%u,\"conns\":%u,\"fails\":%u,\"up_bps\":%llu,\"down_bps\":%llu,\"up_bytes\":%llu,\"down_bytes\":%llu}",
+                  x->pass[0] ? "true" : "false", x->active, x->conns, x->fails,
+                  (unsigned long long)x->rate[NG_OUT], (unsigned long long)x->rate[NG_IN],
                   (unsigned long long)x->bytes[NG_OUT], (unsigned long long)x->bytes[NG_IN]);
     }
     sb_printf(o, "]}");
@@ -828,6 +859,14 @@ static void sample(uint64_t elapsed_ns) {
             sysr[i].last_bytes[d] = sysr[i].bytes[d];
             sysr[i].rate[d] = (uint64_t)((double)delta * 8e9 / (double)elapsed_ns);
         }
+    for (int i = 0; i < nproxies; i++)
+        for (int d = 0; d < 2; d++) {
+            uint64_t delta = proxies[i].bytes[d] - proxies[i].last_bytes[d];
+            proxies[i].last_bytes[d] = proxies[i].bytes[d];
+            uint64_t bps = (uint64_t)((double)delta * 8e9 / (double)elapsed_ns);
+            proxies[i].rate[d] = bps;
+            proxies[i].hist[d][hist_pos] = bps;
+        }
     hist_pos = (hist_pos + 1) % HIST;
     if (hist_n < HIST) hist_n++;
     ng_mutex_unlock(&lk);
@@ -912,6 +951,31 @@ int engine_json_history(int idx, sb_t *o) {
     sb_printf(o, "],\"down\":[");
     for (int k = 0; k < hist_n; k++)
         sb_printf(o, "%s%llu", k ? "," : "", (unsigned long long)ctr[idx].hist[NG_IN][(start + k) % HIST]);
+    sb_printf(o, "]}");
+    ng_mutex_unlock(&lk);
+    return 0;
+}
+
+int engine_json_proxy_history(int idx, sb_t *o) {
+    ng_mutex_lock(&lk);
+    if (idx < -1 || idx >= nproxies) { ng_mutex_unlock(&lk); return -1; }
+    int start = (hist_pos - hist_n + HIST) % HIST;
+    sb_printf(o, "{\"step_s\":1,\"up\":[");
+    for (int k = 0; k < hist_n; k++) {
+        int slot = (start + k) % HIST;
+        uint64_t v = 0;
+        if (idx == -1) { for (int i = 0; i < nproxies; i++) v += proxies[i].hist[NG_OUT][slot]; }
+        else v = proxies[idx].hist[NG_OUT][slot];
+        sb_printf(o, "%s%llu", k ? "," : "", (unsigned long long)v);
+    }
+    sb_printf(o, "],\"down\":[");
+    for (int k = 0; k < hist_n; k++) {
+        int slot = (start + k) % HIST;
+        uint64_t v = 0;
+        if (idx == -1) { for (int i = 0; i < nproxies; i++) v += proxies[i].hist[NG_IN][slot]; }
+        else v = proxies[idx].hist[NG_IN][slot];
+        sb_printf(o, "%s%llu", k ? "," : "", (unsigned long long)v);
+    }
     sb_printf(o, "]}");
     ng_mutex_unlock(&lk);
     return 0;

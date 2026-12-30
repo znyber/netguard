@@ -2,7 +2,9 @@
 ;   iscc installer\netguard.iss /DWinDivertDir=C:\WinDivert-2.2.2-A\x64
 ; Expects the build output in ..\build (netguard.exe, netguardc.exe).
 #define MyAppName    "NetGuard"
-#define MyAppVersion "1.1.1"
+#ifndef MyAppVersion
+  #define MyAppVersion "1.2.0"
+#endif
 #ifndef BuildDir
   #define BuildDir "..\build"
 #endif

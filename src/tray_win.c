@@ -6,7 +6,7 @@
 
 #define WM_TRAY      (WM_APP + 1)
 #define TIMER_POLL   1
-enum { ID_OPEN = 1001, ID_PAUSE, ID_AUTORUN, ID_LOG, ID_FOLDER, ID_SVCSTART, ID_SVCSTOP, ID_EXIT };
+enum { ID_OPEN = 1001, ID_PAUSE, ID_AUTORUN, ID_UPDATE, ID_LOG, ID_FOLDER, ID_SVCSTART, ID_SVCSTOP, ID_EXIT };
 enum { ST_DOWN, ST_ACTIVE, ST_PAUSED };
 
 static tray_cfg_t  g_cfg;
@@ -16,6 +16,7 @@ static HICON       g_ico_on, g_ico_off;
 static UINT        g_wm_taskbar;
 static int         g_state = ST_DOWN, g_enforcing, g_autorun;
 static double      g_up_mbps, g_down_mbps;
+static char        g_upd_ver[48], g_upd_notified[48];
 
 static int gui_port(void) { int p = win_read_port(g_cfg.data_dir); return p ? p : 8080; }
 
@@ -55,6 +56,14 @@ static void poll_engine(void) {
         const char *u = t ? strstr(t, "\"up_bps\":") : NULL, *d = t ? strstr(t, "\"down_bps\":") : NULL;
         g_up_mbps   = u ? strtod(u + 9, NULL) / 1e6 : 0;
         g_down_mbps = d ? strtod(d + 11, NULL) / 1e6 : 0;
+        const char *uv = strstr(b, "\"update\":\"");
+        g_upd_ver[0] = 0;
+        if (uv) {
+            uv += 10;
+            size_t k = 0;
+            while (uv[k] && uv[k] != '"' && k + 1 < sizeof g_upd_ver) { g_upd_ver[k] = uv[k]; k++; }
+            g_upd_ver[k] = 0;
+        }
     }
 }
 
@@ -84,6 +93,12 @@ static void open_gui(void) {
     win_open_url(url);
 }
 
+static void open_updates(void) {
+    char url[80];
+    snprintf(url, sizeof url, "http://127.0.0.1:%d/#updates", gui_port());
+    win_open_url(url);
+}
+
 static void open_path(const char *p) {
     wchar_t w[400];
     MultiByteToWideChar(CP_UTF8, 0, p, -1, w, 400);
@@ -98,6 +113,14 @@ static void show_menu(void) {
     AppendMenuW(m, MF_STRING | (g_state == ST_PAUSED ? MF_CHECKED : 0) | (g_state == ST_DOWN ? MF_GRAYED : 0),
                 ID_PAUSE, L"Pause filtering (full speed)");
     AppendMenuW(m, MF_STRING | (g_autorun ? MF_CHECKED : 0), ID_AUTORUN, L"Show this icon at logon");
+    if (g_upd_ver[0]) {
+        wchar_t wlabel[96], wv[48];
+        MultiByteToWideChar(CP_UTF8, 0, g_upd_ver, -1, wv, 48);
+        _snwprintf(wlabel, 96, L"Update available (%ls)...", wv);
+        AppendMenuW(m, MF_STRING, ID_UPDATE, wlabel);
+    } else {
+        AppendMenuW(m, MF_STRING, ID_UPDATE, L"Check for updates...");
+    }
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING, ID_LOG, L"View log");
     AppendMenuW(m, MF_STRING, ID_FOLDER, L"Open data folder");
@@ -133,6 +156,13 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
             poll_engine(); refresh_icon();
             if (g_state == ST_DOWN && before != ST_DOWN && !g_cfg.quiet)
                 balloon(L"NetGuard", L"The NetGuard engine stopped. Use the tray menu to start the service.");
+            if (g_upd_ver[0] && strcmp(g_upd_ver, g_upd_notified) != 0) {
+                snprintf(g_upd_notified, sizeof g_upd_notified, "%s", g_upd_ver);
+                wchar_t wv[48], wmsg[160];
+                MultiByteToWideChar(CP_UTF8, 0, g_upd_ver, -1, wv, 48);
+                _snwprintf(wmsg, 160, L"Version %ls is available. Open NetGuard > Updates to install.", wv);
+                balloon(L"NetGuard update available", wmsg);
+            }
         }
         return 0;
     case WM_COMMAND:
@@ -140,6 +170,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM w, LPARAM l) {
         case ID_OPEN:    open_gui(); break;
         case ID_PAUSE:   http_call("POST", "/api/pause", g_state == ST_PAUSED ? "0" : "1", NULL, 0); poll_engine(); refresh_icon(); break;
         case ID_AUTORUN: if (win_autorun_set(!g_autorun) == 0) g_autorun = !g_autorun; break;
+        case ID_UPDATE:  open_updates(); break;
         case ID_LOG:     open_path(g_cfg.log_path); break;
         case ID_FOLDER:  open_path(g_cfg.data_dir); break;
         case ID_SVCSTART: win_relaunch_elevated(L"--start-service"); break;

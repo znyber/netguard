@@ -3,6 +3,7 @@
 #include "engine.h"
 #include "web.h"
 #include "relay.h"
+#include "update.h"
 #include "index_html.h"          /* generated from web/index.html by tools/embed.py */
 #include <ctype.h>
 #ifndef _WIN32
@@ -171,6 +172,20 @@ static void handle(sock_t c) {
         } else if (!strcmp(path, "/api/pause")) {           /* body "1" = pause, "0" = resume */
             engine_set_paused(blen > 0 && body[0] == '1');
             reply_str(c, 200, "application/json", engine_is_paused() ? "{\"ok\":true,\"paused\":true}" : "{\"ok\":true,\"paused\":false}");
+        } else if (!strcmp(path, "/api/update/check")) {
+            update_check_now();
+            reply_str(c, 200, "application/json", "{\"ok\":true}");
+        } else if (!strcmp(path, "/api/update/install")) {
+            char err[200] = "";
+            if (update_install_now(err, sizeof err) == 0)
+                reply_str(c, 200, "application/json", "{\"ok\":true}");
+            else {
+                sb_t o = { 0 };
+                sb_printf(&o, "{\"ok\":false,\"error\":\"");
+                for (const char *e = err; *e; e++) { if (*e == '"' || *e == '\\') sb_printf(&o, "\\"); if ((unsigned char)*e >= 0x20) sb_printf(&o, "%c", *e); }
+                sb_printf(&o, "\"}");
+                reply(c, 400, "application/json", o.p, o.n); sb_free(&o);
+            }
         } else reply_str(c, 404, "text/plain", "not found");
         return;
     }
@@ -179,9 +194,22 @@ static void handle(sock_t c) {
         reply(c, 200, "text/html; charset=utf-8", (const char *)ng_index_html, ng_index_html_len);
     } else if (!strcmp(path, "/api/stats")) {
         sb_t o = { 0 }; engine_json_stats(&o);
+        if (o.p && o.n > 0 && o.p[o.n - 1] == '}') {
+            o.n--;
+            update_summary_json(&o);
+            sb_putn(&o, "}", 1);
+        }
         reply(c, 200, "application/json", o.p ? o.p : "{}", o.n); sb_free(&o);
     } else if (!strcmp(path, "/api/proxies")) {
         sb_t o = { 0 }; engine_json_proxies(&o);
+        reply(c, 200, "application/json", o.p ? o.p : "{}", o.n); sb_free(&o);
+    } else if (!strncmp(path, "/api/proxyhistory?i=", 20)) {
+        sb_t o = { 0 };
+        if (!engine_json_proxy_history(atoi(path + 20), &o)) reply(c, 200, "application/json", o.p, o.n);
+        else reply_str(c, 404, "text/plain", "no such proxy");
+        sb_free(&o);
+    } else if (!strcmp(path, "/api/update")) {
+        sb_t o = { 0 }; update_json(&o);
         reply(c, 200, "application/json", o.p ? o.p : "{}", o.n); sb_free(&o);
     } else if (!strcmp(path, "/api/system")) {
         sb_t o = { 0 }; engine_json_system(&o);

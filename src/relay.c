@@ -212,10 +212,11 @@ long long relay_chain_connect(const ng_chain_t *ch, const char *host, uint32_t i
 void relay_close_socket(long long s) { if (s >= 0) sclose((rsock)s); }
 
 /* ------------------------------------------------------------ pump + accept loop */
-static void pump(rsock a, rsock b, uint64_t *up, uint64_t *down) {
+static void pump(rsock a, rsock b, int proxy_id, uint64_t *up, uint64_t *down) {
     char *buf = malloc(65536);
     if (!buf) return;
     int a_open = 1, b_open = 1, idle = 0;
+    uint64_t pend_up = 0, pend_down = 0, last_flush = ng_now_ns();
     while ((a_open || b_open) && !g_stop) {
         fd_set rs; FD_ZERO(&rs);
         int mx = 0;
@@ -224,21 +225,36 @@ static void pump(rsock a, rsock b, uint64_t *up, uint64_t *down) {
         struct timeval tv; tv.tv_sec = 1; tv.tv_usec = 0;
         int r = select(mx + 1, &rs, NULL, NULL, &tv);
         if (r < 0) break;
-        if (r == 0) { if (++idle > 900) break; continue; }                   /* 15 min without a single byte */
+        if (r == 0) {
+            if (pend_up || pend_down) {
+                engine_proxy_live(proxy_id, 0, pend_up, pend_down);
+                pend_up = pend_down = 0; last_flush = ng_now_ns();
+            }
+            if (++idle > 900) break;
+            continue;
+        }                   /* 15 min without a single byte */
         idle = 0;
         if (a_open && FD_ISSET(a, &rs)) {
             int n = (int)recv(a, buf, 65536, 0);
             if (n < 0) break;
             if (n == 0) { a_open = 0; shutdown(b, SHUT_SEND); }
-            else { if (io_send(b, buf, (size_t)n)) break; *up += (uint64_t)n; }
+            else { if (io_send(b, buf, (size_t)n)) break; *up += (uint64_t)n; pend_up += (uint64_t)n; }
         }
         if (b_open && FD_ISSET(b, &rs)) {
             int n = (int)recv(b, buf, 65536, 0);
             if (n < 0) break;
             if (n == 0) { b_open = 0; shutdown(a, SHUT_SEND); }
-            else { if (io_send(a, buf, (size_t)n)) break; *down += (uint64_t)n; }
+            else { if (io_send(a, buf, (size_t)n)) break; *down += (uint64_t)n; pend_down += (uint64_t)n; }
+        }
+        if (pend_up || pend_down) {
+            uint64_t now = ng_now_ns();
+            if (now - last_flush >= 250000000ull) {
+                engine_proxy_live(proxy_id, 0, pend_up, pend_down);
+                pend_up = pend_down = 0; last_flush = now;
+            }
         }
     }
+    if (pend_up || pend_down) engine_proxy_live(proxy_id, 0, pend_up, pend_down);
     free(buf);
 }
 
@@ -270,8 +286,10 @@ static void conn_thread(void *arg) {
     }
     set_tmo((rsock)p, 30000); set_tmo(c->s, 30000);
     uint64_t up = 0, down = 0;
-    pump(c->s, (rsock)p, &up, &down);
-    engine_proxy_account(ch->id[0], up, down, 1);
+    engine_proxy_live(ch->id[0], 1, 0, 0);
+    pump(c->s, (rsock)p, ch->id[0], &up, &down);
+    engine_proxy_live(ch->id[0], -1, 0, 0);
+    engine_proxy_account(ch->id[0], 0, 0, 1);                                /* bytes already counted live */
     sclose((rsock)p); sclose(c->s); free(c); free(ch);
 }
 

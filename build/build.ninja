@@ -116,6 +116,15 @@ build CMakeFiles/netguard.dir/src/nat.c.obj: C_COMPILER__netguard_unscanned_ R$:
   OBJECT_FILE_DIR = CMakeFiles\netguard.dir\src
   TARGET_SUPPORT_DIR = CMakeFiles\netguard.dir
 
+build CMakeFiles/netguard.dir/src/update.c.obj: C_COMPILER__netguard_unscanned_ R$:/netguard/src/update.c || cmake_object_order_depends_target_netguard
+  DEFINES = -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0601 -D__USE_MINGW_ANSI_STDIO=1
+  DEP_FILE = CMakeFiles\netguard.dir\src\update.c.obj.d
+  FLAGS = -std=gnu11 -O2 -Wall -Wextra
+  INCLUDES = -IC:/WinDivert-2.2.2-A/include
+  OBJECT_DIR = CMakeFiles\netguard.dir
+  OBJECT_FILE_DIR = CMakeFiles\netguard.dir\src
+  TARGET_SUPPORT_DIR = CMakeFiles\netguard.dir
+
 build CMakeFiles/netguard.dir/src/backend_win.c.obj: C_COMPILER__netguard_unscanned_ R$:/netguard/src/backend_win.c || cmake_object_order_depends_target_netguard
   DEFINES = -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0601 -D__USE_MINGW_ANSI_STDIO=1
   DEP_FILE = CMakeFiles\netguard.dir\src\backend_win.c.obj.d
@@ -168,9 +177,9 @@ build CMakeFiles/netguard.dir/netguard.rc.obj: RC_COMPILER__netguard_unscanned_ 
 #############################################
 # Link the executable netguard.exe
 
-build netguard.exe: C_EXECUTABLE_LINKER__netguard_ CMakeFiles/netguard.dir/src/main.c.obj CMakeFiles/netguard.dir/src/engine.c.obj CMakeFiles/netguard.dir/src/util.c.obj CMakeFiles/netguard.dir/src/delayq.c.obj CMakeFiles/netguard.dir/src/web.c.obj CMakeFiles/netguard.dir/src/sim.c.obj CMakeFiles/netguard.dir/src/relay.c.obj CMakeFiles/netguard.dir/src/nat.c.obj CMakeFiles/netguard.dir/src/backend_win.c.obj CMakeFiles/netguard.dir/src/winutil.c.obj CMakeFiles/netguard.dir/src/winsvc.c.obj CMakeFiles/netguard.dir/src/tray_win.c.obj CMakeFiles/netguard.dir/netguard.rc.obj
+build netguard.exe: C_EXECUTABLE_LINKER__netguard_ CMakeFiles/netguard.dir/src/main.c.obj CMakeFiles/netguard.dir/src/engine.c.obj CMakeFiles/netguard.dir/src/util.c.obj CMakeFiles/netguard.dir/src/delayq.c.obj CMakeFiles/netguard.dir/src/web.c.obj CMakeFiles/netguard.dir/src/sim.c.obj CMakeFiles/netguard.dir/src/relay.c.obj CMakeFiles/netguard.dir/src/nat.c.obj CMakeFiles/netguard.dir/src/update.c.obj CMakeFiles/netguard.dir/src/backend_win.c.obj CMakeFiles/netguard.dir/src/winutil.c.obj CMakeFiles/netguard.dir/src/winsvc.c.obj CMakeFiles/netguard.dir/src/tray_win.c.obj CMakeFiles/netguard.dir/netguard.rc.obj
   LINK_FLAGS = -static -mwindows
-  LINK_LIBRARIES = -lws2_32  -lwinmm  -liphlpapi  -lshell32  -luser32  -ladvapi32  -lWinDivert  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32
+  LINK_LIBRARIES = -lws2_32  -lwinmm  -liphlpapi  -lshell32  -luser32  -ladvapi32  -lwinhttp  -lwintrust  -lWinDivert  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32
   LINK_PATH = -LC:/WinDivert-2.2.2-A/x64
   OBJECT_DIR = CMakeFiles\netguard.dir
   POST_BUILD = cd .
@@ -261,6 +270,15 @@ build CMakeFiles/netguardc.dir/src/nat.c.obj: C_COMPILER__netguardc_unscanned_ R
   OBJECT_FILE_DIR = CMakeFiles\netguardc.dir\src
   TARGET_SUPPORT_DIR = CMakeFiles\netguardc.dir
 
+build CMakeFiles/netguardc.dir/src/update.c.obj: C_COMPILER__netguardc_unscanned_ R$:/netguard/src/update.c || cmake_object_order_depends_target_netguardc
+  DEFINES = -DNG_CONSOLE_BUILD=1 -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0601 -D__USE_MINGW_ANSI_STDIO=1
+  DEP_FILE = CMakeFiles\netguardc.dir\src\update.c.obj.d
+  FLAGS = -std=gnu11 -O2 -Wall -Wextra
+  INCLUDES = -IC:/WinDivert-2.2.2-A/include
+  OBJECT_DIR = CMakeFiles\netguardc.dir
+  OBJECT_FILE_DIR = CMakeFiles\netguardc.dir\src
+  TARGET_SUPPORT_DIR = CMakeFiles\netguardc.dir
+
 build CMakeFiles/netguardc.dir/src/backend_win.c.obj: C_COMPILER__netguardc_unscanned_ R$:/netguard/src/backend_win.c || cmake_object_order_depends_target_netguardc
   DEFINES = -DNG_CONSOLE_BUILD=1 -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0601 -D__USE_MINGW_ANSI_STDIO=1
   DEP_FILE = CMakeFiles\netguardc.dir\src\backend_win.c.obj.d
@@ -313,9 +331,9 @@ build CMakeFiles/netguardc.dir/netguard.rc.obj: RC_COMPILER__netguardc_unscanned
 #############################################
 # Link the executable netguardc.exe
 
-build netguardc.exe: C_EXECUTABLE_LINKER__netguardc_ CMakeFiles/netguardc.dir/src/main.c.obj CMakeFiles/netguardc.dir/src/engine.c.obj CMakeFiles/netguardc.dir/src/util.c.obj CMakeFiles/netguardc.dir/src/delayq.c.obj CMakeFiles/netguardc.dir/src/web.c.obj CMakeFiles/netguardc.dir/src/sim.c.obj CMakeFiles/netguardc.dir/src/relay.c.obj CMakeFiles/netguardc.dir/src/nat.c.obj CMakeFiles/netguardc.dir/src/backend_win.c.obj CMakeFiles/netguardc.dir/src/winutil.c.obj CMakeFiles/netguardc.dir/src/winsvc.c.obj CMakeFiles/netguardc.dir/src/tray_win.c.obj CMakeFiles/netguardc.dir/netguard.rc.obj
+build netguardc.exe: C_EXECUTABLE_LINKER__netguardc_ CMakeFiles/netguardc.dir/src/main.c.obj CMakeFiles/netguardc.dir/src/engine.c.obj CMakeFiles/netguardc.dir/src/util.c.obj CMakeFiles/netguardc.dir/src/delayq.c.obj CMakeFiles/netguardc.dir/src/web.c.obj CMakeFiles/netguardc.dir/src/sim.c.obj CMakeFiles/netguardc.dir/src/relay.c.obj CMakeFiles/netguardc.dir/src/nat.c.obj CMakeFiles/netguardc.dir/src/update.c.obj CMakeFiles/netguardc.dir/src/backend_win.c.obj CMakeFiles/netguardc.dir/src/winutil.c.obj CMakeFiles/netguardc.dir/src/winsvc.c.obj CMakeFiles/netguardc.dir/src/tray_win.c.obj CMakeFiles/netguardc.dir/netguard.rc.obj
   LINK_FLAGS = -static
-  LINK_LIBRARIES = -lws2_32  -lwinmm  -liphlpapi  -lshell32  -luser32  -ladvapi32  -lWinDivert  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32
+  LINK_LIBRARIES = -lws2_32  -lwinmm  -liphlpapi  -lshell32  -luser32  -ladvapi32  -lwinhttp  -lwintrust  -lWinDivert  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32
   LINK_PATH = -LC:/WinDivert-2.2.2-A/x64
   OBJECT_DIR = CMakeFiles\netguardc.dir
   POST_BUILD = cd .

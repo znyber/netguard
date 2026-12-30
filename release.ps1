@@ -7,7 +7,7 @@
 
 param(
     [Parameter(Mandatory=$false)]
-    [string]$Version = "1.1.0",
+    [string]$Version = "",
 
     [Parameter(Mandatory=$true)]
     [string]$Token,
@@ -35,6 +35,14 @@ function Write-Ok([string]$msg)   { Write-Host "    OK: $msg" -ForegroundColor G
 function Write-Fail([string]$msg) { Write-Host "    FAIL: $msg" -ForegroundColor Red; exit 1 }
 
 $Root    = $PSScriptRoot
+if (-not $Version) {
+    $vh = Join-Path $Root "src\version.h"
+    if ((Test-Path $vh) -and ((Get-Content $vh -Raw) -match '#define\s+NG_VERSION\s+"([^"]+)"')) {
+        $Version = $Matches[1]
+    } else {
+        $Version = "1.2.0"
+    }
+}
 $TmpDir  = Join-Path $Root "_release_tmp"
 $TagName = "v$Version"
 $ApiBase = "https://api.github.com/repos/$RepoOwner/$RepoName"
@@ -172,6 +180,14 @@ $ReleaseNotes = @"
 - **Portable (Windows x64)** — netguard-$TagName-portable-win-x64.zip
 - **Source code** — netguard-$TagName-source.tar.gz
 "@
+$ChangelogPath = Join-Path $Root "CHANGELOG.md"
+if (Test-Path $ChangelogPath) {
+    $cl = Get-Content $ChangelogPath -Raw
+    $pat = "(?ms)^##\s+\[$([regex]::Escape($Version))\][^\r\n]*\r?\n(.*?)(?=^##\s+\[|\z)"
+    if ($cl -match $pat) {
+        $ReleaseNotes = "## NetGuard $TagName`n`n$($Matches[1].Trim())`n`n### Downloads`n- **Installer (Windows x64)** — $($InstallerExe.Name)`n- **Portable (Windows x64)** — netguard-$TagName-portable-win-x64.zip`n- **Source code** — netguard-$TagName-source.tar.gz"
+    }
+}
 
 $ReleaseBody = [ordered]@{
     tag_name         = $TagName
