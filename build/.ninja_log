@@ -87,3 +87,9 @@
 18	2504	8203800940041299	CMakeFiles/netguardc.dir/src/engine.c.obj	59d66eb161cec0cd
 2373	2518	8203800963597513	netguard.exe	5c43b2e7a70dc836
 2504	2648	8203800964907298	netguardc.exe	9db60dc3a46dec4a
+7	1496	8203805985120541	CMakeFiles/netguard.dir/src/update.c.obj	721b9fcd98e61b97
+10	1510	8203805985150496	CMakeFiles/netguardc.dir/src/update.c.obj	42e201b0173ad4a1
+9	1672	8203805985135295	CMakeFiles/netguard.dir/src/backend_win.c.obj	3cebcac30b1ad782
+11	1673	8203805985161170	CMakeFiles/netguardc.dir/src/backend_win.c.obj	88ff106d5913a27f
+1672	1835	8203806001763235	netguard.exe	5c43b2e7a70dc836
+1673	1837	8203806001785492	netguardc.exe	9db60dc3a46dec4a

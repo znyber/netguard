@@ -419,13 +419,19 @@ static void packet_loop(int enforce) {
  * capture loop so it reopens the handle in the right mode. No restart required. */
 static void build_filter(char *out, size_t n, int loop, int sys_mask) {
     /* Kernel-side bypass for enabled default connectivity items so DHCP/DHCPv6/DNS/ICMP/ICMPv6
-     * never leave the Windows kernel stack on any NIC (ether1, ether2, wifi0, virtual adapters). */
+     * never leave the Windows kernel stack on any NIC (ether1, ether2, wifi0, virtual adapters).
+     * Note: WinDivert's filter parser forbids !(expr), so we use (!udp or (...)) / (!tcp or (...)). */
     size_t pos = 0;
     #define APP(s) do { int w_ = snprintf(out + pos, n - pos, "%s", (s)); if (w_ > 0 && pos + (size_t)w_ < n) pos += (size_t)w_; } while (0)
     APP(loop ? "true" : "!loopback");
-    if (sys_mask & 1)  APP(" and !(udp.SrcPort == 67 or udp.DstPort == 67 or udp.SrcPort == 68 or udp.DstPort == 68)");
-    if (sys_mask & 2)  APP(" and !(udp.SrcPort == 546 or udp.DstPort == 546 or udp.SrcPort == 547 or udp.DstPort == 547)");
-    if (sys_mask & 4)  APP(" and !(udp.SrcPort == 53 or udp.DstPort == 53 or tcp.SrcPort == 53 or tcp.DstPort == 53)");
+    if (sys_mask & (1 | 2 | 4)) {
+        APP(" and (!udp or (true");
+        if (sys_mask & 1) APP(" and udp.SrcPort != 67 and udp.DstPort != 67 and udp.SrcPort != 68 and udp.DstPort != 68");
+        if (sys_mask & 2) APP(" and udp.SrcPort != 546 and udp.DstPort != 546 and udp.SrcPort != 547 and udp.DstPort != 547");
+        if (sys_mask & 4) APP(" and udp.SrcPort != 53 and udp.DstPort != 53");
+        APP("))");
+    }
+    if (sys_mask & 4)  APP(" and (!tcp or (tcp.SrcPort != 53 and tcp.DstPort != 53))");
     if (sys_mask & 8)  APP(" and !icmp");
     if (sys_mask & 16) APP(" and !icmpv6");
     #undef APP

@@ -3,6 +3,10 @@
 Newest first. The section for a version is used as the GitHub release notes (and is shown in NetGuard's *Updates* tab).
 Format: `## [x.y.z] - date`, then bullet lists.
 
+## [1.2.4] - 2026-12-31
+### Fixed
+- **Service crash on start (`WinDivertOpen failed (87)`)**: fixed invalid WinDivert filter syntax introduced in v1.2.3. WinDivert's filter parser rejects `!(...)` negation around parenthesized expressions; replaced with `(!udp or (...))` and `(!tcp or (...))`. Verified all 64 filter combinations with `WinDivertHelperCompileFilter`.
+
 ## [1.2.3] - 2026-12-31
 ### Added
 - **Traffic tab (per-destination tracking)**: tracks recent remote destinations (`app + IP + proto + port`) via `GET /api/conns` with quick filters for **`svchost.exe`**, **`powershell.exe`**, **`cmd.exe`**, and **Blocked only**.
