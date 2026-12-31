@@ -318,6 +318,8 @@ static int parse_release_json(const char *json, size_t len,
 
 /* ------------------------------------------------------------ WinHTTP transport */
 #ifdef _WIN32
+#define MAX_URL_LEN       2048
+
 static int parse_https_url(const char *url, wchar_t *host, size_t hcap, INTERNET_PORT *port, wchar_t *path, size_t pcap) {
     if (strncmp(url, "https://", 8) != 0) return -1;
     const char *p = url + 8;
@@ -331,25 +333,35 @@ static int parse_https_url(const char *url, wchar_t *host, size_t hcap, INTERNET
     memcpy(hbuf, p, hlen); hbuf[hlen] = 0;
     *port = col ? (INTERNET_PORT)atoi(col + 1) : INTERNET_DEFAULT_HTTPS_PORT;
     const char *pth = sl ? sl : "/";
-    MultiByteToWideChar(CP_UTF8, 0, hbuf, -1, host, (int)hcap);
-    MultiByteToWideChar(CP_UTF8, 0, pth, -1, path, (int)pcap);
+    if (MultiByteToWideChar(CP_UTF8, 0, hbuf, -1, host, (int)hcap) <= 0) return -1;
+    if (MultiByteToWideChar(CP_UTF8, 0, pth, -1, path, (int)pcap) <= 0) return -1;
     return 0;
 }
 
 static int http_get_to_buf_or_file(const char *start_url, sb_t *out_buf, FILE *out_file,
                                    uint64_t max_bytes, int track_progress, char *err, size_t errn) {
-    char url[700];
-    snprintf(url, sizeof url, "%s", start_url);
+    char *url = calloc(1, MAX_URL_LEN);
+    wchar_t *host = calloc(256, sizeof(wchar_t));
+    wchar_t *path = calloc(MAX_URL_LEN, sizeof(wchar_t));
+    if (!url || !host || !path) {
+        free(url); free(host); free(path);
+        snprintf(err, errn, "out of memory");
+        return -1;
+    }
+    snprintf(url, MAX_URL_LEN, "%s", start_url);
     HINTERNET ses = WinHttpOpen(L"NetGuard-Updater/" NG_VERSION, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                                 WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-    if (!ses) { snprintf(err, errn, "WinHttpOpen failed (%lu)", GetLastError()); return -1; }
+    if (!ses) {
+        free(url); free(host); free(path);
+        snprintf(err, errn, "WinHttpOpen failed (%lu)", GetLastError());
+        return -1;
+    }
     WinHttpSetTimeouts(ses, 10000, 15000, 15000, 30000);
 
     int rc = -1;
     for (int redir = 0; redir < 6; redir++) {
-        wchar_t host[256], path[700];
         INTERNET_PORT port = INTERNET_DEFAULT_HTTPS_PORT;
-        if (parse_https_url(url, host, 256, &port, path, 700)) {
+        if (parse_https_url(url, host, 256, &port, path, MAX_URL_LEN)) {
             snprintf(err, errn, "only HTTPS URLs are allowed");
             break;
         }
@@ -378,15 +390,29 @@ static int http_get_to_buf_or_file(const char *start_url, sb_t *out_buf, FILE *o
         WinHttpQueryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
                             WINHTTP_HEADER_NAME_BY_INDEX, &status, &slen, WINHTTP_NO_HEADER_INDEX);
         if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
-            wchar_t wloc[700] = L"";
-            DWORD lsz = sizeof wloc;
-            if (!WinHttpQueryHeaders(req, WINHTTP_QUERY_LOCATION, WINHTTP_HEADER_NAME_BY_INDEX,
-                                     wloc, &lsz, WINHTTP_NO_HEADER_INDEX)) {
-                snprintf(err, errn, "redirect without Location header");
+            DWORD lsz = 0;
+            WinHttpQueryHeaders(req, WINHTTP_QUERY_LOCATION, WINHTTP_HEADER_NAME_BY_INDEX,
+                                WINHTTP_NO_OUTPUT_BUFFER, &lsz, WINHTTP_NO_HEADER_INDEX);
+            if (GetLastError() != ERROR_INSUFFICIENT_BUFFER || lsz == 0) {
+                snprintf(err, errn, "redirect without Location header (HTTP %lu)", status);
                 WinHttpCloseHandle(req); WinHttpCloseHandle(con);
                 break;
             }
-            WideCharToMultiByte(CP_UTF8, 0, wloc, -1, url, (int)sizeof url, NULL, NULL);
+            if (lsz / sizeof(wchar_t) >= MAX_URL_LEN) {
+                snprintf(err, errn, "redirect URL too long (%lu bytes)", lsz);
+                WinHttpCloseHandle(req); WinHttpCloseHandle(con);
+                break;
+            }
+            wchar_t *wloc = calloc(1, lsz + sizeof(wchar_t));
+            if (!wloc || !WinHttpQueryHeaders(req, WINHTTP_QUERY_LOCATION, WINHTTP_HEADER_NAME_BY_INDEX,
+                                              wloc, &lsz, WINHTTP_NO_HEADER_INDEX)) {
+                free(wloc);
+                snprintf(err, errn, "failed to read redirect Location header");
+                WinHttpCloseHandle(req); WinHttpCloseHandle(con);
+                break;
+            }
+            WideCharToMultiByte(CP_UTF8, 0, wloc, -1, url, MAX_URL_LEN, NULL, NULL);
+            free(wloc);
             WinHttpCloseHandle(req); WinHttpCloseHandle(con);
             continue;
         }
@@ -435,6 +461,7 @@ static int http_get_to_buf_or_file(const char *start_url, sb_t *out_buf, FILE *o
         break;
     }
     WinHttpCloseHandle(ses);
+    free(url); free(host); free(path);
     return rc;
 }
 

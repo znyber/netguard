@@ -3,6 +3,10 @@
 Newest first. The section for a version is used as the GitHub release notes (and is shown in NetGuard's *Updates* tab).
 Format: `## [x.y.z] - date`, then bullet lists.
 
+## [1.2.2] - 2026-12-31
+### Fixed
+- **Auto-updater redirect bug**: fixed `"redirect without Location header"` when downloading from GitHub Releases. Signed GitHub CDN redirect URLs exceed the previous 700-char buffer, causing `WinHttpQueryHeaders` to fail with `ERROR_INSUFFICIENT_BUFFER`. The updater now queries the exact header size dynamically and supports URLs up to 2048 chars.
+
 ## [1.2.1] - 2026-12-31
 ### Changed
 - **Match by app name only**: added a **"Match by app name only"** toggle in the *Applications* tab (enabled by default). Rules now save as `app=Discord.exe` instead of a full versioned path so apps that update into new folders (Discord, Chrome, VS Code, Electron apps) keep matching without duplicate rules.

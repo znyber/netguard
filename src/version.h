@@ -2,7 +2,7 @@
 #ifndef NG_VERSION_H
 #define NG_VERSION_H
 
-#define NG_VERSION     "1.2.1"
+#define NG_VERSION     "1.2.2"
 #define NG_UPDATE_REPO "znyber/netguard"
 #define NG_RELEASE_URL "https://github.com/znyber/netguard/releases"
 
