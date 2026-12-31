@@ -3,6 +3,14 @@
 Newest first. The section for a version is used as the GitHub release notes (and is shown in NetGuard's *Updates* tab).
 Format: `## [x.y.z] - date`, then bullet lists.
 
+## [1.2.3] - 2026-12-31
+### Added
+- **Traffic tab (per-destination tracking)**: tracks recent remote destinations (`app + IP + proto + port`) via `GET /api/conns` with quick filters for **`svchost.exe`**, **`powershell.exe`**, **`cmd.exe`**, and **Blocked only**.
+- **One-click Allow / Proxy / Block per destination**: create narrow rules for just one IP:port of `svchost.exe`, `powershell.exe`, or `cmd.exe` instead of unblocking the entire app.
+
+### Fixed
+- **Multi-interface DHCP / DNS / ICMP**: enabled built-in default items (`sys-dhcp`, `sys-dhcpv6`, `sys-dns`, `sys-icmp`, `sys-icmpv6`) are now bypassed directly in the WinDivert kernel filter in enforcing mode, preventing DHCP/DNS disruptions across multiple NICs (`ether1`, `ether2`, `wifi0`) and virtual interfaces. Also enabled default whitelist matching for local/loopback DNS.
+
 ## [1.2.2] - 2026-12-31
 ### Fixed
 - **Auto-updater redirect bug**: fixed `"redirect without Location header"` when downloading from GitHub Releases. Signed GitHub CDN redirect URLs exceed the previous 700-char buffer, causing `WinHttpQueryHeaders` to fail with `ERROR_INSUFFICIENT_BUFFER`. The updater now queries the exact header size dynamically and supports URLs up to 2048 chars.

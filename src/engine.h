@@ -52,6 +52,9 @@ void engine_json_apps(sb_t *o);
 void engine_json_system(sb_t *o);
 void engine_json_proxies(sb_t *o);          /* proxy table with live rates, active conns, counters; passwords hidden */
 int  engine_json_proxy_history(int idx, sb_t *o);  /* idx == -1 -> sum of all proxies; 0 ok, -1 bad index */
+void engine_json_conns(sb_t *o);            /* recent per-(app, proto, remote_ip, remote_port) destinations */
+int  engine_sys_enabled(const char *name);  /* 1 if built-in default whitelist item is enabled */
+int  engine_sys_bypass_mask(void);          /* bitmask of enabled default items for kernel-side bypass */
 
 /* ---- per-application support (backend side) ---- */
 int  engine_app_id(const char *path_utf8);   /* interns an executable path, returns id >= 1 */

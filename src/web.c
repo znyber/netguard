@@ -217,6 +217,9 @@ static void handle(sock_t c) {
     } else if (!strcmp(path, "/api/apps")) {
         sb_t o = { 0 }; engine_json_apps(&o);
         reply(c, 200, "application/json", o.p ? o.p : "{}", o.n); sb_free(&o);
+    } else if (!strcmp(path, "/api/conns")) {
+        sb_t o = { 0 }; engine_json_conns(&o);
+        reply(c, 200, "application/json", o.p ? o.p : "{}", o.n); sb_free(&o);
     } else if (!strcmp(path, "/api/config")) {
         sb_t o = { 0 };
         if (!engine_get_config(&o)) reply(c, 200, "text/plain; charset=utf-8", o.p ? o.p : "", o.n);

@@ -13,6 +13,7 @@
 #define MAX_DOMS  8
 #define MAX_RAPPS 4
 #define MAX_APPS  256
+#define MAX_CONNS 512
 #define PATHLEN   260
 #define MAX_PROXIES 16
 #define HIST      180            /* seconds of history kept per series */
@@ -95,6 +96,18 @@ static sys_t sysr[] = {
 };
 #define NSYS ((int)(sizeof sysr / sizeof sysr[0]))
 
+typedef struct {                          /* recent destination per (app, proto, remote IP, remote port) */
+    uint8_t  used, proto;
+    int16_t  app;
+    uint16_t port;
+    uint8_t  remote[16];
+    uint64_t bytes[2], drops, seen_ns;
+    char     action[12], rule[48];
+} conn_ent_t;
+
+static conn_ent_t *conns;
+static int         nconns_live;
+
 static rule_t  *rules;  static int nrules;
 static proxy_t  proxies[MAX_PROXIES]; static int nproxies;
 static volatile int relay_port;
@@ -145,7 +158,8 @@ static int init_once(void) {
     rules = calloc(MAX_RULES, sizeof *rules);
     ctr   = calloc(2 + MAX_RULES, sizeof *ctr);
     apps  = calloc(MAX_APPS, sizeof *apps);
-    if (!rules || !ctr || !apps) return -1;
+    conns = calloc(MAX_CONNS, sizeof *conns);
+    if (!rules || !ctr || !apps || !conns) return -1;
     ng_mutex_init(&lk);
     snprintf(apps[0].path, sizeof apps[0].path, "(unknown)");
     apps[0].base = apps[0].path; apps[0].lbase = apps[0].lpath;
@@ -722,6 +736,70 @@ int engine_wants_loopback(void) {
     return w;
 }
 
+int engine_sys_enabled(const char *name) {
+    int en = 0;
+    ng_mutex_lock(&lk);
+    for (int i = 0; i < NSYS; i++) if (!strcmp(sysr[i].name, name)) { en = sysr[i].enabled; break; }
+    ng_mutex_unlock(&lk);
+    return en;
+}
+
+/* bit 0=dhcp, 1=dhcpv6, 2=dns, 3=icmp, 4=icmpv6 */
+int engine_sys_bypass_mask(void) {
+    int mask = 0;
+    ng_mutex_lock(&lk);
+    for (int i = 0; i < NSYS; i++) {
+        if (!sysr[i].enabled) continue;
+        if      (!strcmp(sysr[i].name, "sys-dhcp"))   mask |= 1;
+        else if (!strcmp(sysr[i].name, "sys-dhcpv6")) mask |= 2;
+        else if (!strcmp(sysr[i].name, "sys-dns"))    mask |= 4;
+        else if (!strcmp(sysr[i].name, "sys-icmp"))   mask |= 8;
+        else if (!strcmp(sysr[i].name, "sys-icmpv6")) mask |= 16;
+    }
+    ng_mutex_unlock(&lk);
+    return mask;
+}
+
+static uint32_t conn_hash(int16_t app, uint8_t proto, const uint8_t remote[16], uint16_t port) {
+    uint32_t h = 2166136261u;
+    h ^= (uint32_t)app;   h *= 16777619u;
+    h ^= (uint32_t)proto; h *= 16777619u;
+    h ^= (uint32_t)port;  h *= 16777619u;
+    for (int i = 0; i < 16; i++) { h ^= remote[i]; h *= 16777619u; }
+    return h;
+}
+
+/* lock held */
+static void conn_record(int appid, const ng_pkt_t *p, int d, int dropped, const char *act, const char *rname, uint64_t now) {
+    if (!conns || p->loopback) return;
+    if (p->proto != 6 && p->proto != 17) return;
+    uint32_t h = conn_hash((int16_t)appid, p->proto, p->remote, p->remote_port);
+    int slot = -1, oldest = 0;
+    uint64_t oldest_ns = ~0ull;
+    for (int i = 0; i < 16; i++) {                                   /* bounded probe for speed */
+        int idx = (int)((h + (uint32_t)i) & (MAX_CONNS - 1));
+        conn_ent_t *c = &conns[idx];
+        if (c->used && c->app == appid && c->proto == p->proto && c->port == p->remote_port && !memcmp(c->remote, p->remote, 16)) {
+            slot = idx; break;
+        }
+        if (!c->used) { slot = idx; break; }
+        if (c->seen_ns < oldest_ns) { oldest_ns = c->seen_ns; oldest = idx; }
+    }
+    if (slot < 0) slot = oldest;
+    conn_ent_t *c = &conns[slot];
+    if (!c->used || c->app != appid || c->proto != p->proto || c->port != p->remote_port || memcmp(c->remote, p->remote, 16)) {
+        if (!c->used) nconns_live++;
+        memset(c, 0, sizeof *c);
+        c->used = 1; c->app = (int16_t)appid; c->proto = p->proto; c->port = p->remote_port;
+        memcpy(c->remote, p->remote, 16);
+    }
+    c->seen_ns = now;
+    if (dropped) c->drops++;
+    else c->bytes[d] += p->len;
+    snprintf(c->action, sizeof c->action, "%s", act);
+    snprintf(c->rule, sizeof c->rule, "%s", rname);
+}
+
 static int app_matches_rule(const app_t *a, const rule_t *r) {
     for (int k = 0; k < r->n_app; k++)
         if (!strcmp(r->app_is_path[k] ? a->lpath : a->lbase, r->app[k])) return 1;
@@ -782,7 +860,7 @@ void engine_judge(const ng_pkt_t *p, ng_verdict_t *v) {
     a->seen_ns = now;
 
     if (filtering && !paused) {
-        if (!p->loopback) sys_hit = sys_match(p);          /* built-in default whitelist: always first */
+        sys_hit = sys_match(p);                            /* built-in default whitelist: always first (incl. local DNS) */
         if (sys_hit < 0)
             for (int i = 0; i < nrules; i++) {
                 const rule_t *r = &rules[i];
@@ -826,6 +904,11 @@ void engine_judge(const ng_pkt_t *p, ng_verdict_t *v) {
         else              { c->bytes[d] += p->len; c->pkts[d]++; }
         ctr[0].bytes[d] += p->len; ctr[0].pkts[d]++;
         a->bytes[d] += p->len;
+    }
+    {
+        const char *ca = sys_hit >= 0 ? "sys" : (hit >= 0 ? act_name[rules[hit].action] : (v->act == NG_DROP ? "block" : "default"));
+        const char *cr = sys_hit >= 0 ? sysr[sys_hit].name : (hit >= 0 ? rules[hit].name : "(default)");
+        conn_record(appid, p, d, v->act == NG_DROP, ca, cr, now);
     }
     ng_mutex_unlock(&lk);
 
@@ -938,6 +1021,43 @@ void engine_json_apps(sb_t *o) {
               first ? "" : ",", (unsigned long long)u->rate[NG_OUT], (unsigned long long)u->rate[NG_IN],
               (unsigned long long)u->bytes[NG_OUT], (unsigned long long)u->bytes[NG_IN],
               (unsigned long long)u->drops, (unsigned long long)((now - u->seen_ns) / 1000000000ull));
+    ng_mutex_unlock(&lk);
+}
+
+void engine_json_conns(sb_t *o) {
+    uint64_t now = ng_now_ns();
+    int idxs[MAX_CONNS], n = 0;
+    ng_mutex_lock(&lk);
+    if (conns) {
+        for (int i = 0; i < MAX_CONNS; i++)
+            if (conns[i].used && (now - conns[i].seen_ns) < 600000000000ull)   /* last 10 min */
+                idxs[n++] = i;
+    }
+    for (int i = 0; i < n; i++) {
+        int best = i;
+        for (int j = i + 1; j < n; j++)
+            if (conns[idxs[j]].seen_ns > conns[idxs[best]].seen_ns) best = j;
+        if (best != i) { int t = idxs[i]; idxs[i] = idxs[best]; idxs[best] = t; }
+    }
+    if (n > 250) n = 250;
+    sb_printf(o, "{\"conns\":[");
+    for (int k = 0; k < n; k++) {
+        const conn_ent_t *c = &conns[idxs[k]];
+        const app_t *a = (c->app >= 0 && c->app < napps) ? &apps[c->app] : &apps[0];
+        char ip[64]; addr_str(c->remote, ip, sizeof ip);
+        sb_printf(o, "%s{\"app\":", k ? "," : ""); json_str(o, a->base);
+        sb_printf(o, ",\"path\":"); json_str(o, a->path);
+        sb_printf(o, ",\"proto\":\"%s\",\"remote\":\"%s\",\"port\":%u,"
+                     "\"up_bytes\":%llu,\"down_bytes\":%llu,\"drops\":%llu,"
+                     "\"action\":\"%s\",\"rule\":",
+                  c->proto == 6 ? "tcp" : c->proto == 17 ? "udp" : "other",
+                  ip, (unsigned)c->port,
+                  (unsigned long long)c->bytes[NG_OUT], (unsigned long long)c->bytes[NG_IN],
+                  (unsigned long long)c->drops, c->action);
+        json_str(o, c->rule);
+        sb_printf(o, ",\"seen_s\":%llu}", (unsigned long long)((now - c->seen_ns) / 1000000000ull));
+    }
+    sb_printf(o, "]}");
     ng_mutex_unlock(&lk);
 }
 

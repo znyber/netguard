@@ -250,7 +250,7 @@ typedef struct { WINDIVERT_ADDRESS addr; UINT len; uint8_t data[]; } held_t;
 
 static int          g_apps_ok;
 static volatile int g_proxy_active;                         /* relay + NAT table are up */
-static volatile int g_mode_enf = -1, g_mode_loop = -1;     /* what the open handle was opened for */
+static volatile int g_mode_enf = -1, g_mode_loop = -1, g_mode_sys = -1;     /* what the open handle was opened for */
 
 void backend_release(void *cookie) {
     held_t *h = cookie;
@@ -417,14 +417,28 @@ static void packet_loop(int enforce) {
 
 /* If the rules change so that enforcement is (no longer) needed, or localhost capture is needed, wake the
  * capture loop so it reopens the handle in the right mode. No restart required. */
+static void build_filter(char *out, size_t n, int loop, int sys_mask) {
+    /* Kernel-side bypass for enabled default connectivity items so DHCP/DHCPv6/DNS/ICMP/ICMPv6
+     * never leave the Windows kernel stack on any NIC (ether1, ether2, wifi0, virtual adapters). */
+    size_t pos = 0;
+    #define APP(s) do { int w_ = snprintf(out + pos, n - pos, "%s", (s)); if (w_ > 0 && pos + (size_t)w_ < n) pos += (size_t)w_; } while (0)
+    APP(loop ? "true" : "!loopback");
+    if (sys_mask & 1)  APP(" and !(udp.SrcPort == 67 or udp.DstPort == 67 or udp.SrcPort == 68 or udp.DstPort == 68)");
+    if (sys_mask & 2)  APP(" and !(udp.SrcPort == 546 or udp.DstPort == 546 or udp.SrcPort == 547 or udp.DstPort == 547)");
+    if (sys_mask & 4)  APP(" and !(udp.SrcPort == 53 or udp.DstPort == 53 or tcp.SrcPort == 53 or tcp.DstPort == 53)");
+    if (sys_mask & 8)  APP(" and !icmp");
+    if (sys_mask & 16) APP(" and !icmpv6");
+    #undef APP
+}
+
 static void mode_thread(void *arg) {
     (void)arg;
     while (ng_running) {
         ng_sleep_ms(500);
         ensure_relay();
         if (g_proxy_active) nat_sweep();
-        int enf = engine_needs_enforcement(), loop = engine_wants_loopback();
-        if ((enf != g_mode_enf || loop != g_mode_loop) && g_h != INVALID_HANDLE_VALUE)
+        int enf = engine_needs_enforcement(), loop = engine_wants_loopback(), sysm = enf ? engine_sys_bypass_mask() : 0;
+        if ((enf != g_mode_enf || loop != g_mode_loop || sysm != g_mode_sys) && g_h != INVALID_HANDLE_VALUE)
             WinDivertShutdown(g_h, WINDIVERT_SHUTDOWN_RECV);
     }
 }
@@ -458,9 +472,12 @@ int backend_run(const ng_backend_opts_t *o) {
     while (ng_running) {
         int enf = engine_needs_enforcement();
         int loop = engine_wants_loopback();                /* capture localhost only if a rule needs it */
+        int sysm = enf ? engine_sys_bypass_mask() : 0;     /* kernel bypass in enforcing mode for multi-NIC DHCP/DNS */
+        char filter[512];
+        build_filter(filter, sizeof filter, loop, sysm);
         /* monitor-only = SNIFF: we get COPIES, the real packets are never held up */
         UINT64 flags = enf ? 0 : (WINDIVERT_FLAG_SNIFF | WINDIVERT_FLAG_RECV_ONLY);
-        g_h = WinDivertOpen(loop ? "true" : "!loopback", WINDIVERT_LAYER_NETWORK, 0, flags);
+        g_h = WinDivertOpen(filter, WINDIVERT_LAYER_NETWORK, 0, flags);
         if (g_h == INVALID_HANDLE_VALUE) {
             DWORD e = GetLastError();
             ng_log(NG_LOG_ERROR, "WinDivertOpen failed (%lu): %s", (unsigned long)e, open_err(e));
@@ -469,11 +486,11 @@ int backend_run(const ng_backend_opts_t *o) {
         WinDivertSetParam(g_h, WINDIVERT_PARAM_QUEUE_LENGTH, 16384);
         WinDivertSetParam(g_h, WINDIVERT_PARAM_QUEUE_TIME, 250);            /* default 2 s = seconds of lag when overloaded */
         WinDivertSetParam(g_h, WINDIVERT_PARAM_QUEUE_SIZE, 32 * 1024 * 1024);
-        g_mode_enf = enf; g_mode_loop = loop;
+        g_mode_enf = enf; g_mode_loop = loop; g_mode_sys = sysm;
         engine_set_capture_mode(enf); engine_set_loopback_active(loop);
-        ng_log(NG_LOG_INFO, "WinDivert %s (per-app: %s, localhost capture: %s)",
+        ng_log(NG_LOG_INFO, "WinDivert %s (per-app: %s, localhost capture: %s, kernel bypass: 0x%x)",
                enf ? "ENFORCING: every packet passes through NetGuard" : "MONITOR-ONLY: copies only, traffic is not slowed",
-               g_apps_ok ? "on" : "off", loop ? "on" : "off");
+               g_apps_ok ? "on" : "off", loop ? "on" : "off", sysm);
 
         packet_loop(enf);
 

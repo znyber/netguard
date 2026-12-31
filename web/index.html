@@ -60,6 +60,7 @@ td.wrap{white-space:normal;max-width:520px}
 </header>
 <nav id="nav">
   <button data-tab="overview" class="on">Overview</button><button data-tab="apps">Applications</button>
+  <button data-tab="traffic">Traffic</button>
   <button data-tab="rules">Rules</button><button data-tab="proxies">Proxies</button><button data-tab="defaults">Defaults</button><button data-tab="updates">Updates</button><button data-tab="config">Config</button>
 </nav>
 <main>
@@ -85,6 +86,21 @@ td.wrap{white-space:normal;max-width:520px}
     <button id="apps_reset">Reset view</button><span id="apps_cnt" class="dim"></span>
   </div>
   <table id="appTable"></table>
+</section>
+
+<section id="tab-traffic" hidden>
+  <p class="dim">Recent remote destinations (last 10 min) per app. Use this to see exactly what <code>svchost.exe</code>, <code>powershell.exe</code>, or <code>cmd.exe</code> connect to and <b>Allow</b>, <b>Proxy</b>, or <b>Block</b> only that IP:port instead of unblocking the whole program.</p>
+  <div class="bar">
+    <input id="tr_q" placeholder="Search app, IP, port, rule...">
+    <button data-trp="sys">svchost / pwsh / cmd</button>
+    <button data-trp="svchost.exe">svchost</button>
+    <button data-trp="powershell.exe">powershell</button>
+    <button data-trp="cmd.exe">cmd</button>
+    <button data-trp="blocked">Blocked only</button>
+    <button data-trp="">All</button>
+    <span id="tr_cnt" class="dim"></span>
+  </div>
+  <table id="trTable"></table>
 </section>
 
 <section id="tab-rules" hidden>
@@ -283,9 +299,9 @@ function filterRuleRows(rules,f){
 /*PURE-END*/
 
 const $=id=>document.getElementById(id);
-const S={cfg:null,apps:[],sys:[],stats:null,sel:0,pxSel:-1,tab:'overview',edit:-2,busy:false,view:[],upd:null};
+const S={cfg:null,apps:[],conns:[],sys:[],stats:null,sel:0,pxSel:-1,tab:'overview',edit:-2,busy:false,view:[],upd:null,trView:[]};
 const VKEY='netguard.view.v1';
-function defView(){return {apps:{q:'',chip:'all',hideWin:false,byName:true,k:'act',d:-1},rules:{q:'',act:''},ov:{q:'',k:'i',d:1}}}
+function defView(){return {apps:{q:'',chip:'all',hideWin:false,byName:true,k:'act',d:-1},rules:{q:'',act:''},ov:{q:'',k:'i',d:1},tr:{q:'',preset:''}}}
 function loadView(){const d=defView();try{const s=JSON.parse(localStorage.getItem(VKEY)||'{}');for(const k in d)Object.assign(d[k],s[k]||{})}catch(e){}return d}
 const V=loadView();
 function saveView(){try{localStorage.setItem(VKEY,JSON.stringify(V))}catch(e){}}
@@ -371,6 +387,44 @@ function renderApps(){
   });
   $('appTable').innerHTML=h; $('apps_cnt').textContent=rows.length+' of '+all.length;
   $('appList').innerHTML=known.filter(a=>a.id!==0).map(a=>`<option value="${esc(a.path||a.name)}">${esc(a.name)}</option>`).join('');
+}
+
+/* ---------- traffic (per destination) ---------- */
+function renderTraffic(){
+  if(!S.cfg)return;
+  if(S.tab==='traffic'&&document.activeElement&&document.activeElement.closest('#trTable'))return;
+  const f=V.tr, s=(f.q||'').trim().toLowerCase(), pr=f.preset||'';
+  const rows=S.conns.filter(c=>{
+    const la=c.app.toLowerCase();
+    if(pr==='sys'&&!(la==='svchost.exe'||la==='powershell.exe'||la==='pwsh.exe'||la==='cmd.exe'))return false;
+    else if(pr==='blocked'&&c.action!=='block'&&!(c.drops>0))return false;
+    else if(pr&&pr!=='sys'&&pr!=='blocked'&&la!==pr)return false;
+    if(!s)return true;
+    return (c.app+' '+c.remote+':'+c.port+' '+c.proto+' '+c.rule+' '+c.action).toLowerCase().includes(s);
+  });
+  S.trView=rows;
+  let h='<tr><th>Seen<th>App<th>Remote<th>Proto<th class="r">Sent<th class="r">Received<th class="r">Drops<th>Status<th>Rule<th>Action</tr>';
+  rows.forEach((c,idx)=>{
+    const tagCls=c.action==='sys'?'t-sys':c.action==='allow'?'t-allow':c.action==='limit'?'t-limit':c.action==='proxy'?'t-proxy':c.action==='block'?'t-block':'t-default';
+    const pxo=S.cfg.proxies.length&&c.proto==='tcp'?`<select data-k="via">${S.cfg.proxies.map(x=>`<option>${esc(x.name)}</option>`).join('')}</select> <button class="px" data-tact="proxy">Proxy</button> `:'';
+    h+=`<tr data-idx="${idx}"><td class="dim">${ago(c.seen_s)}<td title="${esc(c.path)}"><b>${esc(c.app)}</b>
+      <td><code>${esc(c.remote)}:${c.port}</code><td>${esc(c.proto)}
+      <td class="r">${fb(c.up_bytes)}<td class="r">${fb(c.down_bytes)}<td class="r">${c.drops}
+      <td><span class="tag ${tagCls}">${esc(c.action)}</span><td class="dim">${esc(c.rule)}
+      <td><button class="allow" data-tact="allow" title="Allow only this app to this IP:port">Allow</button> ${pxo}<button class="block" data-tact="block" title="Block only this app to this IP:port">Block</button></tr>`;
+  });
+  if(!rows.length)h+='<tr><td colspan="10" class="dim">No matching destinations yet.</tr>';
+  $('trTable').innerHTML=h; $('tr_cnt').textContent=rows.length+' of '+S.conns.length;
+}
+async function applyConnAction(c,act,via){
+  const byName=V.apps.byName!==false;
+  const appTarget=byName?c.app:(c.path||c.app);
+  const ip=c.remote;
+  const rname=uniq(S.cfg,slug(c.app+'-'+c.port+'-'+(act==='proxy'?'px':act)));
+  const rule={name:rname,action:act,enabled:true,app:c.app==='(unknown)'?[]:[appTarget],ip:[ip],domain:[],
+    proto:c.proto==='tcp'||c.proto==='udp'?c.proto:'',port:String(c.port||''),up:'',down:'',via:act==='proxy'?via:[],udp:''};
+  S.cfg.rules.unshift(rule);
+  await saveModel();
 }
 
 /* ---------- rules ---------- */
@@ -530,7 +584,7 @@ function renderDefaults(){
 /* ---------- events ---------- */
 function showTab(t){S.tab=t;
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
-  ['overview','apps','rules','proxies','defaults','updates','config'].forEach(n=>$('tab-'+n).hidden=n!==t); if(t==='config')loadCfg(); poll();}
+  ['overview','apps','traffic','rules','proxies','defaults','updates','config'].forEach(n=>$('tab-'+n).hidden=n!==t); if(t==='config')loadCfg(); poll();}
 $('nav').addEventListener('click',e=>{const t=e.target.dataset.tab;if(t)showTab(t)});
 $('toDefaults').onclick=e=>{e.preventDefault();showTab('defaults')};
 $('toDefaults2').onclick=e=>{e.preventDefault();showTab('defaults')};
@@ -549,6 +603,16 @@ $('apps_name').onchange=e=>{V.apps.byName=e.target.checked;saveView()};
 $('apps_reset').onclick=()=>{Object.assign(V.apps,defView().apps);saveView();syncControls();renderApps()};
 $('rules_q').oninput=e=>{V.rules.q=e.target.value;saveView();renderRules()};
 $('rules_act').onchange=e=>{V.rules.act=e.target.value;saveView();renderRules()};
+$('tr_q').oninput=e=>{V.tr.q=e.target.value;saveView();renderTraffic()};
+document.querySelectorAll('[data-trp]').forEach(b=>b.onclick=()=>{V.tr.preset=b.dataset.trp;saveView();renderTraffic()});
+$('trTable').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-tact]'); if(!b)return;
+  const tr=b.closest('tr'), c=S.trView[+tr.dataset.idx], act=b.dataset.tact;
+  if(!c)return;
+  let via=[];
+  if(act==='proxy'){ const sel=tr.querySelector('[data-k=via]'); if(!sel||!sel.value){toast('Add a proxy first (Proxies tab)',true);return} via=[sel.value]; }
+  await applyConnAction(c,act,via); poll();
+});
 $('appTable').addEventListener('click',async e=>{
   const b=e.target.closest('button[data-act]'); if(!b)return;
   const tr=b.closest('tr'), app=S.view[+tr.dataset.idx], act=b.dataset.act;
@@ -608,7 +672,7 @@ $('pauseBtn').onclick=async()=>{ await fetch('/api/pause',{method:'POST',headers
 $('filtChk').onchange=async e=>{S.cfg.g.filtering=e.target.checked?'on':'off'; await saveModel()};
 $('saveCfg').onclick=()=>postCfg($('cfgText').value);
 $('reloadCfg').onclick=loadCfg;
-function syncControls(){ $('ov_q').value=V.ov.q; $('apps_q').value=V.apps.q; $('apps_chip').value=V.apps.chip; $('apps_win').checked=V.apps.hideWin; $('apps_name').checked=V.apps.byName!==false; $('rules_q').value=V.rules.q; $('rules_act').value=V.rules.act }
+function syncControls(){ $('ov_q').value=V.ov.q; $('apps_q').value=V.apps.q; $('apps_chip').value=V.apps.chip; $('apps_win').checked=V.apps.hideWin; $('apps_name').checked=V.apps.byName!==false; $('rules_q').value=V.rules.q; $('rules_act').value=V.rules.act; $('tr_q').value=(V.tr&&V.tr.q)||'' }
 
 /* ---------- polling ---------- */
 async function poll(){
@@ -619,6 +683,7 @@ async function poll(){
     if(S.tab==='overview'){renderOverview();await drawGraph()}
     if(S.tab==='proxies'){ S.px=await (await fetch('/api/proxies')).json(); renderProxies(); await drawProxyGraph(); }
     if(S.tab==='updates'){ S.upd=await (await fetch('/api/update')).json(); renderUpdates(); }
+    if(S.tab==='traffic'){ S.conns=(await (await fetch('/api/conns')).json()).conns||[]; renderTraffic(); }
     if(S.tab==='apps'||S.tab==='rules'){S.apps=(await (await fetch('/api/apps')).json()).apps; if(S.tab==='apps')renderApps()}
   }catch(e){} S.busy=false;
 }
