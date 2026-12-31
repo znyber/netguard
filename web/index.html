@@ -301,7 +301,7 @@ function filterRuleRows(rules,f){
 const $=id=>document.getElementById(id);
 const S={cfg:null,apps:[],conns:[],sys:[],stats:null,sel:0,pxSel:-1,tab:'overview',edit:-2,busy:false,view:[],upd:null,trView:[]};
 const VKEY='netguard.view.v1';
-function defView(){return {apps:{q:'',chip:'all',hideWin:false,byName:true,k:'act',d:-1},rules:{q:'',act:''},ov:{q:'',k:'i',d:1},tr:{q:'',preset:''}}}
+function defView(){return {apps:{q:'',chip:'all',hideWin:false,byName:true,k:'act',d:-1},rules:{q:'',act:''},ov:{q:'',k:'i',d:1},tr:{q:'',preset:'',k:'seen_s',d:1}}}
 function loadView(){const d=defView();try{const s=JSON.parse(localStorage.getItem(VKEY)||'{}');for(const k in d)Object.assign(d[k],s[k]||{})}catch(e){}return d}
 const V=loadView();
 function saveView(){try{localStorage.setItem(VKEY,JSON.stringify(V))}catch(e){}}
@@ -394,7 +394,7 @@ function renderTraffic(){
   if(!S.cfg)return;
   if(S.tab==='traffic'&&document.activeElement&&document.activeElement.closest('#trTable'))return;
   const f=V.tr, s=(f.q||'').trim().toLowerCase(), pr=f.preset||'';
-  const rows=S.conns.filter(c=>{
+  let rows=S.conns.filter(c=>{
     const la=c.app.toLowerCase();
     if(pr==='sys'&&!(la==='svchost.exe'||la==='powershell.exe'||la==='pwsh.exe'||la==='cmd.exe'))return false;
     else if(pr==='blocked'&&c.action!=='block'&&!(c.drops>0))return false;
@@ -402,8 +402,13 @@ function renderTraffic(){
     if(!s)return true;
     return (c.app+' '+c.remote+':'+c.port+' '+c.proto+' '+c.rule+' '+c.action).toLowerCase().includes(s);
   });
+  const trGet=f.k==='remote'?(r=>r.remote+':'+String(r.port).padStart(5,'0')):null;
+  rows=sortRows(rows,f.k||'seen_s',f.d||1,trGet);
   S.trView=rows;
-  let h='<tr><th>Seen<th>App<th>Remote<th>Proto<th class="r">Sent<th class="r">Received<th class="r">Drops<th>Status<th>Rule<th>Action</tr>';
+  document.querySelectorAll('[data-trp]').forEach(b=>b.classList.toggle('primary',b.dataset.trp===pr));
+  let h='<tr>'+th('Seen','seen_s','tr')+th('App','app','tr')+th('Remote','remote','tr')+th('Proto','proto','tr')+
+    th('Sent','up_bytes','tr','r')+th('Received','down_bytes','tr','r')+th('Drops','drops','tr','r')+
+    th('Status','action','tr')+th('Rule','rule','tr')+'<th>Action</tr>';
   rows.forEach((c,idx)=>{
     const tagCls=c.action==='sys'?'t-sys':c.action==='allow'?'t-allow':c.action==='limit'?'t-limit':c.action==='proxy'?'t-proxy':c.action==='block'?'t-block':'t-default';
     const pxo=S.cfg.proxies.length&&c.proto==='tcp'?`<select data-k="via">${S.cfg.proxies.map(x=>`<option>${esc(x.name)}</option>`).join('')}</select> <button class="px" data-tact="proxy">Proxy</button> `:'';
@@ -591,8 +596,8 @@ $('toDefaults2').onclick=e=>{e.preventDefault();showTab('defaults')};
 document.addEventListener('click',e=>{               /* click a column header to sort */
   const h=e.target.closest('th.sortable'); if(!h)return;
   const t=h.dataset.tbl,k=h.dataset.sort,s=V[t];
-  if(s.k===k)s.d=-s.d; else{s.k=k;s.d=(k==='name'||k==='status'||k==='action'||k==='i')?1:-1}
-  saveView(); t==='apps'?renderApps():renderOverview();
+  if(s.k===k)s.d=-s.d; else{s.k=k;s.d=(k==='name'||k==='app'||k==='remote'||k==='proto'||k==='rule'||k==='status'||k==='action'||k==='i'||k==='seen_s')?1:-1}
+  saveView(); t==='apps'?renderApps():t==='tr'?renderTraffic():renderOverview();
 });
 $('ovTable').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]');if(tr){S.sel=+tr.dataset.i;renderOverview();drawGraph()}});
 $('ov_q').oninput=e=>{V.ov.q=e.target.value;saveView();renderOverview()};
