@@ -3,7 +3,7 @@
 ; Expects the build output in ..\build (netguard.exe, netguardc.exe).
 #define MyAppName    "NetGuard"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.2.0"
+  #define MyAppVersion "1.2.1"
 #endif
 #ifndef BuildDir
   #define BuildDir "..\build"

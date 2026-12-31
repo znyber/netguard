@@ -3,6 +3,10 @@
 Newest first. The section for a version is used as the GitHub release notes (and is shown in NetGuard's *Updates* tab).
 Format: `## [x.y.z] - date`, then bullet lists.
 
+## [1.2.1] - 2026-12-31
+### Changed
+- **Match by app name only**: added a **"Match by app name only"** toggle in the *Applications* tab (enabled by default). Rules now save as `app=Discord.exe` instead of a full versioned path so apps that update into new folders (Discord, Chrome, VS Code, Electron apps) keep matching without duplicate rules.
+
 ## [1.2.0] - 2026-12-31
 ### Added
 - **Proxy monitoring graph**: live traffic graph in the *Proxies* tab (all proxies combined or a single proxy), plus **Active** connection counts and live **Up / Down** rates in the proxy table.

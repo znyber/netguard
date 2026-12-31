@@ -81,6 +81,7 @@ td.wrap{white-space:normal;max-width:520px}
       <option value="all">Show: all apps</option><option value="active">Active now</option><option value="dropped">Has blocked packets</option>
       <option value="allowed">Allowed</option><option value="limited">Limited</option><option value="blocked">Blocked by rule</option><option value="proxied">Via proxy</option><option value="default">No rule (default policy)</option></select>
     <label class="sw"><input type="checkbox" id="apps_win" style="width:auto"> Hide Windows components</label>
+    <label class="sw" title="Save rules as Discord.exe instead of full versioned path so updates keep matching"><input type="checkbox" id="apps_name" style="width:auto"> Match by app name only</label>
     <button id="apps_reset">Reset view</button><span id="apps_cnt" class="dim"></span>
   </div>
   <table id="appTable"></table>
@@ -234,13 +235,18 @@ function uniq(cfg,name){let n=name,i=2;while(cfg.rules.some(r=>r.name===n))n=nam
 function appRuleIndex(cfg,app){return cfg.rules.findIndex(r=>r.app.some(a=>sameApp(a,app))&&!r.ip.length&&!r.domain.length&&!r.proto&&!r.port)}
 function appStatus(cfg,app){return cfg.rules.find(r=>r.enabled&&r.app.some(a=>sameApp(a,app)))||null}
 function proxyUsers(cfg,name){return cfg.rules.filter(r=>(r.via||[]).includes(name)).map(r=>r.name)}
-function applyAppAction(cfg,app,action,up,down,via){
+function applyAppAction(cfg,app,action,up,down,via,byName){
   const i=appRuleIndex(cfg,app);
   if(action==='reset'){ if(i>=0)cfg.rules.splice(i,1); return; }
   const lim=action==='limit';
   const px=action==='proxy';
-  if(i>=0){ Object.assign(cfg.rules[i],{action,enabled:true,up:lim?up:'',down:lim?down:'',via:px?(via||[]):[],udp:px?(cfg.rules[i].udp||''):''}); }
-  else cfg.rules.unshift({name:uniq(cfg,slug(app.name)),action,enabled:true,app:[app.path||app.name],ip:[],domain:[],proto:'',port:'',up:lim?up:'',down:lim?down:'',via:px?(via||[]):[],udp:''});
+  const target=byName?app.name:(app.path||app.name);
+  if(i>=0){
+    const upd={action,enabled:true,up:lim?up:'',down:lim?down:'',via:px?(via||[]):[],udp:px?(cfg.rules[i].udp||''):''};
+    if(cfg.rules[i].app.length===1) upd.app=[target];
+    Object.assign(cfg.rules[i],upd);
+  }
+  else cfg.rules.unshift({name:uniq(cfg,slug(app.name)),action,enabled:true,app:[target],ip:[],domain:[],proto:'',port:'',up:lim?up:'',down:lim?down:'',via:px?(via||[]):[],udp:''});
 }
 /* ---- table helpers: rows, filtering, sorting ---- */
 const ORDER={blocked:0,limited:1,proxied:2,allowed:3,default:4};
@@ -279,7 +285,7 @@ function filterRuleRows(rules,f){
 const $=id=>document.getElementById(id);
 const S={cfg:null,apps:[],sys:[],stats:null,sel:0,pxSel:-1,tab:'overview',edit:-2,busy:false,view:[],upd:null};
 const VKEY='netguard.view.v1';
-function defView(){return {apps:{q:'',chip:'all',hideWin:false,k:'act',d:-1},rules:{q:'',act:''},ov:{q:'',k:'i',d:1}}}
+function defView(){return {apps:{q:'',chip:'all',hideWin:false,byName:true,k:'act',d:-1},rules:{q:'',act:''},ov:{q:'',k:'i',d:1}}}
 function loadView(){const d=defView();try{const s=JSON.parse(localStorage.getItem(VKEY)||'{}');for(const k in d)Object.assign(d[k],s[k]||{})}catch(e){}return d}
 const V=loadView();
 function saveView(){try{localStorage.setItem(VKEY,JSON.stringify(V))}catch(e){}}
@@ -539,6 +545,7 @@ $('ov_q').oninput=e=>{V.ov.q=e.target.value;saveView();renderOverview()};
 $('apps_q').oninput=e=>{V.apps.q=e.target.value;saveView();renderApps()};
 $('apps_chip').onchange=e=>{V.apps.chip=e.target.value;saveView();renderApps()};
 $('apps_win').onchange=e=>{V.apps.hideWin=e.target.checked;saveView();renderApps()};
+$('apps_name').onchange=e=>{V.apps.byName=e.target.checked;saveView()};
 $('apps_reset').onclick=()=>{Object.assign(V.apps,defView().apps);saveView();syncControls();renderApps()};
 $('rules_q').oninput=e=>{V.rules.q=e.target.value;saveView();renderRules()};
 $('rules_act').onchange=e=>{V.rules.act=e.target.value;saveView();renderRules()};
@@ -550,7 +557,7 @@ $('appTable').addEventListener('click',async e=>{
   if(act==='limit'&&!up&&!down){toast('Type an upload and/or download limit first (e.g. 512k, 2M)',true);return}
   let via=[];
   if(act==='proxy'){ const sel=tr.querySelector('[data-k=via]'); if(!sel||!sel.value){toast('Add a proxy first (Proxies tab)',true);return} via=[sel.value]; }
-  applyAppAction(S.cfg,app,act,up,down,via); await saveModel();
+  applyAppAction(S.cfg,app,act,up,down,via,V.apps.byName!==false); await saveModel();
 });
 $('ruleTable').addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]'); if(!b||b.disabled)return; const i=+b.closest('tr').dataset.i, a=b.dataset.a, R=S.cfg.rules;
@@ -601,7 +608,7 @@ $('pauseBtn').onclick=async()=>{ await fetch('/api/pause',{method:'POST',headers
 $('filtChk').onchange=async e=>{S.cfg.g.filtering=e.target.checked?'on':'off'; await saveModel()};
 $('saveCfg').onclick=()=>postCfg($('cfgText').value);
 $('reloadCfg').onclick=loadCfg;
-function syncControls(){ $('ov_q').value=V.ov.q; $('apps_q').value=V.apps.q; $('apps_chip').value=V.apps.chip; $('apps_win').checked=V.apps.hideWin; $('rules_q').value=V.rules.q; $('rules_act').value=V.rules.act }
+function syncControls(){ $('ov_q').value=V.ov.q; $('apps_q').value=V.apps.q; $('apps_chip').value=V.apps.chip; $('apps_win').checked=V.apps.hideWin; $('apps_name').checked=V.apps.byName!==false; $('rules_q').value=V.rules.q; $('rules_act').value=V.rules.act }
 
 /* ---------- polling ---------- */
 async function poll(){
